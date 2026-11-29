@@ -41,6 +41,25 @@ class SellReturRefactorTest extends TestCase
         $this->assertDatabaseCount('sell_retur_carts', 0);
     }
 
+    public function test_add_cart_rejects_empty_unit_id(): void
+    {
+        [$user, $product, , $sell] = $this->createReturContext();
+
+        $response = $this->actingAs($user)->postJson(route('penjualan-retur.addCart'), [
+            'input_requests' => [[
+                'sell_id' => $sell->id,
+                'product_id' => $product->id,
+                'unit_id' => '',
+                'quantity' => 1,
+            ]],
+        ]);
+
+        $response->assertStatus(422)
+            ->assertJsonPath('errors.0', 'Satuan retur belum termuat, muat ulang halaman');
+
+        $this->assertDatabaseCount('sell_retur_carts', 0);
+    }
+
     public function test_add_cart_rejects_quantity_exceeding_available(): void
     {
         [$user, $product, $unit, $sell] = $this->createReturContext(soldQty: 2);

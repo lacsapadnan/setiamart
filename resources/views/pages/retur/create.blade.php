@@ -329,7 +329,7 @@
                             data: null,
                             className: 'text-center',
                             render: function(data, type, row) {
-                                return `<button class="btn btn-warning btn-submit" data-product-id="${row.product.id}">Pilih</button>`;
+                                return `<button class="btn btn-warning btn-submit" data-product-id="${row.product.id}" disabled>Pilih</button>`;
                             }
                         }
                     ],
@@ -358,6 +358,10 @@
                                     // Set max attribute for quantity input
                                     var availableQty = getAvailableQuantityForUnit(response.available_units, selectedUnitId);
                                     tableRow.find('input[name="quantity_retur"]').attr('max', availableQty);
+                                    tableRow.find('.btn-submit').prop('disabled', false);
+                                } else {
+                                    $(`.unit-dropdown-container[data-product-id="${productId}"]`)
+                                        .html('<span class="text-danger" role="alert">Gagal memuat satuan, muat ulang halaman</span>');
                                 }
                             });
                         });
