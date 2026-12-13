@@ -29,6 +29,12 @@
                     class="form-control form-control-solid w-250px ps-14" placeholder="Cari data mutasi">
             </div>
             <!--end::Search-->
+            <div class="my-1 d-flex align-items-center position-relative">
+                <input type="date" id="fromDateFilter" class="form-control form-control-solid ms-2"
+                    aria-label="Dari tanggal">
+                <span class="mx-2">s/d</span>
+                <input type="date" id="toDateFilter" class="form-control form-control-solid" aria-label="Sampai tanggal">
+            </div>
         </div>
         <div class="gap-5 card-toolbar flex-row-fluid justify-content-end">
             <button id="submitBtn" class="btn btn-success">Simpan</button>
@@ -127,6 +133,10 @@
                     "ajax": {
                         url: '{{ route('settlement.serverside') }}',
                         type: 'POST',
+                        data: function(d) {
+                            d.from_date = $('#fromDateFilter').val();
+                            d.to_date = $('#toDateFilter').val();
+                        },
                         headers: {
                             'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
                         },
@@ -179,17 +189,16 @@
                         {
                             data: "total_received", // Make sure this matches the property name in your data source
                             render: function(data, type, row) {
-                                var totalReceivedValue = data || 0;
-                                var formattedTotalReceived = totalReceivedValue !== 0 ?
-                                    new Intl.NumberFormat('id-ID', {
-                                        style: 'currency',
-                                        currency: 'IDR'
-                                    }).format(totalReceivedValue).replace(",00", "") :
-                                    totalReceivedValue;
+                                // Input is the amount received now; the amount already received is shown below it
+                                var received = new Intl.NumberFormat('id-ID', {
+                                    style: 'currency',
+                                    currency: 'IDR'
+                                }).format(data || 0).replace(",00", "");
 
                                 return `
-                                    <input type="number" name="total_received" class="form-control" value="${formattedTotalReceived}">
+                                    <input type="number" name="total_received" class="form-control" min="1" max="${row.outstanding}" placeholder="Jumlah diterima">
                                     <input type="hidden" name="mutation_id" value="${row.id}">
+                                    <div class="text-muted fs-7 mt-1">Sudah diterima: ${received}</div>
                                 `;
                             }
                         },
@@ -229,7 +238,11 @@
                         className: 'row-selected'
                     },
                 });
-                                $(document).on('click', '#submitBtn', function() {
+                $('#fromDateFilter, #toDateFilter').on('change', function() {
+                    datatable.draw();
+                });
+
+                $(document).on('click', '#submitBtn', function() {
                     var inputRequests = [];
 
                     // Get checked rows from current DataTable data
