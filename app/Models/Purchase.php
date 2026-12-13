@@ -59,6 +59,18 @@ class Purchase extends Model
         return $this->belongsTo(Supplier::class);
     }
 
+    /** deductions recorded on this purchase, to be claimed by a later purchase */
+    public function deductions()
+    {
+        return $this->hasMany(PurchaseDeduction::class);
+    }
+
+    /** earlier deductions claimed as this purchase's potongan */
+    public function appliedDeductions()
+    {
+        return $this->hasMany(PurchaseDeduction::class, 'applied_purchase_id');
+    }
+
     public function details()
     {
         return $this->hasMany(PurchaseDetail::class);

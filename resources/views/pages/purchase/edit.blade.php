@@ -34,8 +34,15 @@
                     </div>
                 </div>
                 <div class="col-md-2">
-                    <label for="inputEmail3" class="col-form-label">PPN</label>
-                    <input type="text" name="tax" class="form-control" value="{{ $purchase->tax }}" />
+                    @php($taxValue = (int) $purchase->tax)
+                    <label class="form-check form-check-custom form-check-solid col-form-label">
+                        <input class="form-check-input" type="checkbox" name="has_tax" value="1" id="has_tax" {{ $taxValue > 0 ? 'checked' : '' }}
+                            onchange="document.getElementById('ppn').readOnly = !this.checked; if (!this.checked) document.getElementById('ppn').value = 0;" />
+                        <span class="form-check-label">PPN (nominal)</span>
+                    </label>
+                    <input type="text" inputmode="numeric" name="tax" id="ppn" class="form-control" value="{{ number_format($taxValue, 0, ',', '.') }}"
+                        {{ $taxValue > 0 ? '' : 'readonly' }}
+                        oninput="this.value = this.value.replace(/\D/g, '') === '' ? '' : Number(this.value.replace(/\D/g, '')).toLocaleString('id-ID')" />
                 </div>
             </div>
             <div class="row">
@@ -89,6 +96,22 @@
                                 <input type="number" name="qty[]" class="form-control" placeholder="Jumlah"
                                     value="{{ $purchase_detail->quantity }}" min="1" step="1" />
                             </td>
+                            @if ($purchase_detail->gross_price_unit !== null)
+                            {{-- stacked discounts from the purchase are kept; only qty/price are edited --}}
+                            <td colspan="2">
+                                <input type="hidden" name="discount_fix[]" value="0" />
+                                <input type="hidden" name="discount_percent[]" value="0" />
+                                @forelse ($purchase_detail->discounts ?? [] as $discount)
+                                <span class="badge badge-light-danger">{{ app(\App\Services\PurchaseDiscountCalculator::class)->label($discount) }}</span>
+                                @empty
+                                <span class="text-muted">-</span>
+                                @endforelse
+                            </td>
+                            <td>
+                                <input type="text" name="price_unit[]" class="form-control price-input" placeholder="0"
+                                    value="{{ number_format($purchase_detail->gross_price_unit, 0, ',', '.') }}" />
+                            </td>
+                            @else
                             <td>
                                 <input type="number" name="discount_fix[]" class="form-control" placeholder="0"
                                     value="{{ $purchase_detail->discount_fix }}" min="0" step="1" />
@@ -101,6 +124,7 @@
                                 <input type="text" name="price_unit[]" class="form-control price-input" placeholder="0"
                                     value="{{ number_format($purchase_detail->price_unit, 0, ',', '.') }}" />
                             </td>
+                            @endif
                             <td>
                                 <input type="text" name="price_sell_dus[]" class="form-control price-input"
                                     placeholder="0"

@@ -252,7 +252,7 @@
                         {
                             "data": "tax",
                             render: function(data, type, row) {
-                                return data + '%';
+                                return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR' }).format(data || 0).replace(",00", "");
                             }
                         },
                         {
@@ -541,21 +541,27 @@
                         { data: 'product.name' },
                         { data: 'unit.name' },
                         { data: 'quantity' },
-                        { data: 'price_unit', render: function(data) {
-                            var formattedPrice = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR' }).format(data);
+                        { data: null, render: function(data) {
+                            var formattedPrice = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR' }).format(data.gross_price_unit ?? data.price_unit);
                             return formattedPrice.replace(",00", "");
                         }},
                         { data: null, render: function(data) {
-                            var subtotal = data.quantity * data.price_unit;
+                            var subtotal = data.quantity * (data.gross_price_unit ?? data.price_unit);
                             var formattedPrice = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR' }).format(subtotal);
                             return formattedPrice.replace(",00", "");
                         }},
-                        { data: 'discount_fix', render: function(data) {
-                            var formattedPrice = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR' }).format(data);
-                            return formattedPrice.replace(",00", "");
+                        { data: null, render: function(data) {
+                            var formattedPrice = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR' }).format(data.discount_fix).replace(",00", "");
+                            if (!data.discounts || !data.discounts.length) return formattedPrice;
+                            var types = @json(\App\Services\PurchaseDiscountCalculator::TYPES);
+                            var labels = data.discounts.map(function(d) {
+                                var value = d.mode === 'percent' ? d.value + '%' : 'Rp' + Number(d.value).toLocaleString('id-ID');
+                                return '<span class="badge badge-light-danger me-1">' + (types[d.type] || d.type) + ' ' + value + '</span>';
+                            }).join('');
+                            return formattedPrice + '<div>' + labels + '</div>';
                         }},
-                        { data: 'discount_percent', render: function(data) {
-                            return data + '%';
+                        { data: null, render: function(data) {
+                            return (data.discounts && data.discounts.length) ? '-' : data.discount_percent + '%';
                         }},
                         { data: 'total_price', render: function(data) {
                             var formattedPrice = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR' }).format(data);
