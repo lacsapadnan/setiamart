@@ -9,6 +9,7 @@ use App\Http\Controllers\CashAdvanceController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EmployeeController;
+use App\Http\Controllers\GoodsReceiptController;
 use App\Http\Controllers\IncomeStatementController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\KasController;
@@ -82,6 +83,14 @@ Route::group(['middleware' => ['auth']], function () {
     Route::resource('penjualan-retur', SellReturController::class);
     Route::post('konfirmReturn', [SellReturController::class, 'konfirmReturn'])->name('konfirmReturn');
     Route::get('view-return-penjualan', [SellReturController::class, 'viewReturnPenjualan'])->name('viewReturnPenjualan');
+    // Penerimaan barang (gudang): create must be registered before show
+    Route::resource('penerimaan-barang', GoodsReceiptController::class)->only(['create', 'store'])->middleware('permission:simpan penerimaan barang');
+    Route::resource('penerimaan-barang', GoodsReceiptController::class)->only(['edit', 'update'])->middleware('permission:update penerimaan barang');
+    Route::resource('penerimaan-barang', GoodsReceiptController::class)->only(['destroy'])->middleware('permission:hapus penerimaan barang');
+    Route::middleware('permission:baca penerimaan barang')->group(function () {
+        Route::get('penerimaan-barang/api/data', [GoodsReceiptController::class, 'data'])->name('api.penerimaan-barang');
+        Route::resource('penerimaan-barang', GoodsReceiptController::class)->only(['index', 'show']);
+    });
     Route::resource('pindah-stok', SendStockController::class);
     Route::resource('pindah-stok-draft', SendStockDraftController::class)->except(['create']);
     Route::post('pindah-stok-draft/{id}/complete', [SendStockDraftController::class, 'complete'])->name('pindah-stok-draft.complete');
@@ -211,6 +220,11 @@ Route::group(['middleware' => ['auth']], function () {
     // Cart
     Route::post('penjualan/cart', [SellController::class, 'addCart'])->name('penjualan.addCart');
     Route::post('pembelian/cart', [PurchaseController::class, 'addCart'])->name('pembelian.addCart');
+    Route::middleware('permission:simpan pembelian')->group(function () {
+        Route::get('pembelian/api/penerimaan', [PurchaseController::class, 'receiptsForCart'])->name('api.pembelian.penerimaan');
+        Route::get('pembelian/api/potongan', [PurchaseController::class, 'availableDeductions'])->name('api.pembelian.potongan');
+        Route::post('pembelian/cart/from-receipt', [PurchaseController::class, 'addCartFromReceipt'])->name('pembelian.addCartFromReceipt');
+    });
     Route::post('penjualan-retur/cart', [SellReturController::class, 'addCart'])->name('penjualan-retur.addCart');
     Route::post('pembelian-retur/cart', [PurchaseReturController::class, 'addCart'])->name('pembelian-retur.addCart');
     Route::post('pindah-stok/cart', [SendStockController::class, 'addCart'])->name('pindah-stok.addCart');

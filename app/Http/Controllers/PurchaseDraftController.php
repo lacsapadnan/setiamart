@@ -137,7 +137,7 @@ class PurchaseDraftController extends Controller
         $subtotal = (int) str_replace([',', '.'], '', (string) ($request->subtotal ?? 0));
         $potongan = (int) str_replace([',', '.'], '', (string) ($request->potongan ?? 0));
         $grandTotal = (int) str_replace([',', '.'], '', (string) ($request->grand_total ?? 0));
-        $tax = (float) str_replace([',', '.'], '', (string) ($request->tax ?? 0));
+        $tax = $request->boolean('has_tax') ? (int) preg_replace('/\D/', '', (string) $request->tax) : 0;
         $cash = (int) str_replace([',', '.'], '', (string) ($request->cash ?? 0));
         $transfer = (int) str_replace([',', '.'], '', (string) ($request->transfer ?? 0));
         $bayar = (int) str_replace([',', '.'], '', (string) ($request->pay ?? 0));

@@ -388,7 +388,7 @@
                     <!--end:Menu sub-->
                 </div>
                 @endif
-                @if (auth()->user()->hasAnyDirectPermission(['baca inventory', 'baca pindah stok']))
+                @if (auth()->user()->hasAnyDirectPermission(['baca inventory', 'baca pindah stok', 'baca penerimaan barang']))
                 <!--begin:Menu item-->
                 <div data-kt-menu-trigger="{default: 'click', lg: 'hover'}" data-kt-menu-placement="bottom-start"
                     class="menu-item menu-lg-down-accordion menu-sub-lg-down-indention me-0 me-lg-2">
@@ -410,6 +410,13 @@
                             <!--end:Menu link-->
                         </div>
                         <!--end:Menu item-->
+                        @endcan
+                        @can('baca penerimaan barang')
+                        <div class="menu-item {{ request()->routeIs('penerimaan-barang.*') ? ' here' : '' }}">
+                            <a class="menu-link" href="{{ route('penerimaan-barang.index') }}">
+                                <span class="menu-title">Penerimaan Barang</span>
+                            </a>
+                        </div>
                         @endcan
                         @can('baca pindah stok')
                         <!--begin:Menu item-->

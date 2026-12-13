@@ -76,9 +76,9 @@
                         <label for="inputEmail3" class="col-form-label">Supplier</label>
                         <select id="supplier_id" class="form-select" name="supplier_id" data-control="select2"
                             data-placeholder="Pilih Supplier" data-allow-clear="true">
-                            <option value="{{ old('supplier_id', $isDraftMode ? $purchase->supplier_id : '') }}"></option>
+                            <option value="{{ old('supplier_id', $isDraftMode ? $purchase->supplier_id : ($receiptSupplierId ?? '')) }}"></option>
                             @foreach ($suppliers as $supplier)
-                            <option value="{{ $supplier->id }}" @selected((string) old('supplier_id', $isDraftMode ? $purchase->supplier_id : '') === (string) $supplier->id)>{{ $supplier->name }}</option>
+                            <option value="{{ $supplier->id }}" @selected((string) old('supplier_id', $isDraftMode ? $purchase->supplier_id : ($receiptSupplierId ?? '')) === (string) $supplier->id)>{{ $supplier->name }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -87,6 +87,8 @@
         </form>
     </div>
     <div class="gap-2 py-5 card-header align-items-center gap-md-5">
+        {{-- manual product picking is only kept to finish old drafts; new purchases come from goods receipts --}}
+        @if ($isDraftMode)
         <div class="card-title">
             <!--begin::Search-->
             <div class="my-1 d-flex align-items-center position-relative">
@@ -97,7 +99,17 @@
             </div>
             <!--end::Search-->
         </div>
+        @else
+        @can('simpan pembelian')
+        <div class="card-toolbar">
+            <button type="button" class="btn btn-light-primary" id="open-receipt-modal">
+                Ambil dari Penerimaan Barang
+            </button>
+        </div>
+        @endcan
+        @endif
     </div>
+    @if ($isDraftMode)
     <div class="card-body">
         <div id="kt_datatable_example_wrapper dt-bootstrap4 no-footer" class="datatables_wrapper">
             <div class="table-responsive">
@@ -130,6 +142,7 @@
             </div>
         </div>
     </div>
+    @endif
     <div class="mt-4 row">
         <div class="col-md-8">
             <div id="kt_datatable_example_wrapper dt-bootstrap4 no-footer" class="datatables_wrapper">
@@ -153,7 +166,15 @@
                             <tr class="odd" data-cart-id="{{ $cart->id }}">
                                 <td>{{ $loop->iteration }}</td>
                                 <td>{{ $cart->product->group }}</td>
-                                <td>{{ $cart->product->name }}</td>
+                                <td>{{ $cart->product->name }}
+                                    @if (! $isDraftMode && $cart->goods_receipt_detail_id)
+                                    <div><span class="badge badge-light-info">{{ $cart->goodsReceiptDetail?->goodsReceipt?->receipt_number }}
+                                        &middot; diterima {{ (float) $cart->goodsReceiptDetail?->quantity }}</span></div>
+                                    @foreach ($cart->discounts ?? [] as $discount)
+                                    <span class="badge badge-light-danger">{{ app(\App\Services\PurchaseDiscountCalculator::class)->label($discount) }}</span>
+                                    @endforeach
+                                    @endif
+                                </td>
                                 <td>
                                     <div class="d-flex align-items-center gap-2">
                                         <button type="button" class="btn btn-sm btn-light-primary btn-icon qty-decrease" data-cart-id="{{ $cart->id }}">
@@ -165,7 +186,7 @@
                                         </button>
                                     </div>
                                 </td>
-                                <td>{{ number_format($cart->price_unit) }}</td>
+                                <td>{{ number_format($cart->gross_price_unit ?? $cart->price_unit) }}</td>
                                 <td>{{ $cart->unit->name }}</td>
                                 <td class="cart-subtotal">
                                     {{ number_format($cart->total_price) }}
@@ -207,8 +228,15 @@
                     </div>
                     <div class="col">
                         <div class="mb-1">
-                            <label for="ppn" class="col-form-label">PPN</label>
-                            <input type="text" name="tax" class="form-control" id="ppn" value="{{ old('tax', $isDraftMode ? (int) $purchase->tax : 0) }}"
+                            @php($taxValue = (int) str_replace(['.', ','], '', (string) old('tax', $isDraftMode ? (int) $purchase->tax : 0)))
+                            @php($hasTax = old('has_tax') !== null ? (bool) old('has_tax') : $taxValue > 0)
+                            <label class="form-check form-check-custom form-check-solid col-form-label">
+                                <input class="form-check-input" type="checkbox" name="has_tax" value="1" id="has_tax"
+                                    {{ $hasTax ? 'checked' : '' }} onchange="toggleTax()" />
+                                <span class="form-check-label">PPN (nominal)</span>
+                            </label>
+                            <input type="text" inputmode="numeric" name="tax" class="form-control" id="ppn"
+                                value="{{ $hasTax ? number_format($taxValue, 0, ',', '.') : 0 }}" {{ $hasTax ? '' : 'readonly' }}
                                 oninput="calculateTotal()" />
                         </div>
                     </div>
@@ -217,8 +245,32 @@
                     <div class="col">
                         <div class="mb-1">
                             <label for="potongan" class="col-form-label">Potongan</label>
+                            @if ($isDraftMode)
                             <input type="text" name="potongan" class="form-control" id="potongan"
-                                oninput="formatNumber(this); calculateTotal()" value="{{ old('potongan', $isDraftMode ? number_format((int) $purchase->potongan, 0, ',', '.') : 0) }}" />
+                                oninput="formatNumber(this); calculateTotal()" value="{{ old('potongan', number_format((int) $purchase->potongan, 0, ',', '.')) }}" />
+                            @else
+                            {{-- direct potongan on this invoice; carried-over deductions below are added on top --}}
+                            <input type="text" inputmode="numeric" name="potongan" class="form-control" id="potongan"
+                                oninput="calculateTotal()" value="{{ number_format((int) preg_replace('/\D/', '', (string) old('potongan', 0)), 0, ',', '.') }}" />
+
+                            <label class="col-form-label mt-3">Potongan dari pembelian sebelumnya</label>
+                            <div id="deduction-list" data-checked='@json(array_map('intval', (array) old('apply_deductions', [])))'>
+                                <span class="text-muted fs-7">Pilih supplier untuk melihat potongan dari pembelian sebelumnya.</span>
+                            </div>
+
+                            <label class="col-form-label mt-3">Potongan untuk pembelian berikutnya</label>
+                            <div id="new-deductions">
+                                @foreach ((array) old('deductions', []) as $i => $row)
+                                <div class="d-flex gap-2 mb-2 new-deduction">
+                                    <input type="text" class="form-control form-control-sm" name="deductions[{{ $i }}][name]" value="{{ $row['name'] ?? '' }}" placeholder="Nama (OTP/Kuli/Pickup)" maxlength="50">
+                                    <input type="text" inputmode="numeric" class="form-control form-control-sm text-end deduction-amount" name="deductions[{{ $i }}][amount]" value="{{ $row['amount'] ?? '' }}" placeholder="Nominal">
+                                    <button type="button" class="btn btn-sm btn-light-danger remove-deduction">&times;</button>
+                                </div>
+                                @endforeach
+                            </div>
+                            <button type="button" class="btn btn-sm btn-light-primary" id="add-deduction">+ Potongan</button>
+                            <div class="text-muted fs-7 mt-1">Tidak mengurangi pembelian ini. Muncul sebagai pilihan potongan di pembelian berikutnya dari supplier yang sama.</div>
+                            @endif
                         </div>
                     </div>
                 </div>
@@ -285,13 +337,18 @@
                 </div>
                 <div class="mt-5 row">
                     <button type="button" onclick="submitForms()" class="btn btn-primary">Simpan</button>
+                    @if ($isDraftMode)
                     <button type="button" onclick="draftForms()" class="mt-4 btn btn-danger">Draft</button>
+                    @endif
                 </div>
             </form>
         </div>
     </div>
 </div>
 @includeIf('pages.purchase.modal')
+@if (! $isDraftMode)
+@include('pages.purchase.receipt-modal')
+@endif
 @endsection
 
 @push('addon-script')
@@ -305,6 +362,77 @@
     const purchaseDraftId = @json($isDraftMode ? ($purchase->id ?? null) : null);
     const purchaseAddCartUrl = isDraftMode ? '{{ route('pembelian-draft.addCart') }}' : '{{ route('pembelian.addCart') }}';
     const purchaseUpdateCartQuantityUrl = isDraftMode ? '/pembelian-draft/cart' : '/pembelian/cart';
+
+    @if (! $isDraftMode)
+    $(function() {
+        var $list = $('#deduction-list');
+        var checked = $list.data('checked') || [];
+        var escapeHtml = function(value) { return $('<div>').text(value ?? '').html(); };
+
+        function loadDeductions() {
+            var supplierId = $('#supplier_id').val();
+            if (!supplierId) {
+                $list.html('<span class="text-muted fs-7">Pilih supplier untuk melihat potongan dari pembelian sebelumnya.</span>');
+                calculateTotal();
+                return;
+            }
+            $.getJSON(@json(route('api.pembelian.potongan')), { supplier_id: supplierId }, function(rows) {
+                if (!rows.length) {
+                    $list.html('<span class="text-muted fs-7">Tidak ada potongan dari pembelian sebelumnya.</span>');
+                } else {
+                    $list.html(rows.map(function(row) {
+                        return '<label class="form-check form-check-custom form-check-solid mb-1">' +
+                            '<input class="form-check-input apply-deduction" type="checkbox" form="form2" name="apply_deductions[]" value="' + row.id + '" data-amount="' + row.amount + '"' + (checked.includes(row.id) ? ' checked' : '') + '>' +
+                            '<span class="form-check-label">' + escapeHtml(row.label) + '</span></label>';
+                    }).join(''));
+                }
+                calculateTotal();
+            });
+        }
+
+        $('#supplier_id').on('change', loadDeductions);
+        $list.on('change', '.apply-deduction', calculateTotal);
+        loadDeductions();
+
+        var next = $('#new-deductions .new-deduction').length;
+        $('#add-deduction').on('click', function() {
+            var k = next++;
+            $('#new-deductions').append('<div class="d-flex gap-2 mb-2 new-deduction">' +
+                '<input type="text" class="form-control form-control-sm" name="deductions[' + k + '][name]" placeholder="Nama (OTP/Kuli/Pickup)" maxlength="50">' +
+                '<input type="text" inputmode="numeric" class="form-control form-control-sm text-end deduction-amount" name="deductions[' + k + '][amount]" placeholder="Nominal">' +
+                '<button type="button" class="btn btn-sm btn-light-danger remove-deduction">&times;</button></div>');
+        });
+        $('#new-deductions').on('click', '.remove-deduction', function() { $(this).closest('.new-deduction').remove(); });
+        $('#new-deductions').on('input', '.deduction-amount', function() {
+            var digits = this.value.replace(/\D/g, '');
+            this.value = digits === '' ? '' : Number(digits).toLocaleString('id-ID');
+        });
+    });
+    @endif
+
+    function currentTax() {
+        if (!document.getElementById('has_tax').checked) return 0;
+        return parseFloat(document.getElementById('ppn').value.replace(/\D/g, '')) || 0;
+    }
+
+    function directPotongan() {
+        return parseFloat(document.getElementById('potongan').value.replace(/\D/g, '')) || 0;
+    }
+
+    // direct potongan + checked deductions carried over from earlier purchases
+    function currentPotongan() {
+        var total = directPotongan();
+        $('.apply-deduction:checked').each(function() { total += Number($(this).data('amount')) || 0; });
+        return total;
+    }
+
+    function toggleTax() {
+        var ppn = document.getElementById('ppn');
+        ppn.readOnly = !document.getElementById('has_tax').checked;
+        if (ppn.readOnly) ppn.value = 0;
+        else ppn.focus();
+        calculateTotal();
+    }
 
     function formatNumber(input) {
         // Hapus semua karakter non-digit
@@ -353,8 +481,8 @@
             $('#subtotal').val(new Intl.NumberFormat('id-ID').format(subtotal));
         }
         
-        var tax = parseFloat(document.getElementById('ppn').value.replace(/[.,]/g, '')) || 0;
-        var potongan = parseFloat(document.getElementById('potongan').value.replace(/[.,]/g, '')) || 0;
+        var tax = currentTax();
+        var potongan = currentPotongan();
 
         var paymentMethod = document.getElementsByName('payment_method')[0].value;
         var transfer = parseFloat(document.getElementById('transfer').value.replace(/[^0-9.-]+/g, '')) || 0;
@@ -366,15 +494,16 @@
         bayar = isNaN(bayar) ? 0 : bayar;
         potongan = isNaN(potongan) ? 0 : potongan;
 
-        var grandTotal = subtotal + (subtotal * (tax / 100)) - potongan;
+        // PPN is the invoice's tax amount in rupiah, not a percentage
+        var grandTotal = subtotal + tax - potongan;
 
         var kembali = calculateKembali(paymentMethod, grandTotal, transfer, cash, bayar);
         var sisa = calculateSisa(paymentMethod, grandTotal, transfer, cash, bayar);
 
-        document.getElementById('ppn').value = tax.toFixed(0);
+        document.getElementById('ppn').value = new Intl.NumberFormat('id-ID').format(tax);
         document.getElementById('grandTotal').value = new Intl.NumberFormat('id-ID').format(grandTotal);
         document.getElementById('kembali').value = new Intl.NumberFormat('id-ID').format(kembali);
-        document.getElementById('potongan').value = potongan.toFixed(0);
+        document.getElementById('potongan').value = new Intl.NumberFormat('id-ID').format(directPotongan());
 
         // Show/hide and update sisa field
         var sisaDiv = document.getElementById('sisaDiv');
@@ -453,9 +582,9 @@
 
         // Get the grand total (including tax and discount)
         var subtotal = parseFloat(document.getElementById('subtotal').value.replace(/[^0-9.-]+/g, '')) || 0;
-        var tax = parseFloat(document.getElementById('ppn').value.replace(/[^0-9.-]+/g, '')) || 0;
-        var potongan = parseFloat(document.getElementById('potongan').value.replace(/[^0-9.-]+/g, '')) || 0;
-        const grandTotal = subtotal + (subtotal * (tax / 100)) - potongan;
+        var tax = currentTax();
+        var potongan = currentPotongan();
+        const grandTotal = subtotal + tax - potongan;
 
         const inputValue = parseFloat(inputElement.value.replace(/[^0-9.-]+/g, '')) || 0;
 
