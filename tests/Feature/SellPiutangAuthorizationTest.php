@@ -224,6 +224,7 @@ class SellPiutangAuthorizationTest extends TestCase
             'password' => bcrypt('password'),
         ]);
         $cashier->assignRole('kasir');
+        $this->allow($cashier, 'simpan penjualan');
 
         /** @var User $master */
         $master = User::factory()->create([

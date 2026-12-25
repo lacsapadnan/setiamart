@@ -19,6 +19,14 @@ class KasController extends Controller
     public function __construct(CashflowService $cashflowService)
     {
         $this->cashflowService = $cashflowService;
+
+        // Kas of another branch is only for master, as in the list.
+        $this->middleware(function ($request, $next) {
+            $kas = Kas::findOrFail($request->route('ka'));
+            abort_unless(auth()->user()->hasRole('master') || $kas->warehouse_id == auth()->user()->warehouse_id, 403);
+
+            return $next($request);
+        })->only(['edit', 'update', 'destroy']);
     }
 
     /**

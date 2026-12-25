@@ -28,6 +28,7 @@ class CartQuantityDecimalTest extends TestCase
         $user = User::factory()->create([
             'warehouse_id' => $warehouse->id,
         ]);
+        $this->allow($user, 'simpan penjualan');
 
         $unit = Unit::create([
             'name' => 'Dus',
@@ -85,6 +86,7 @@ class CartQuantityDecimalTest extends TestCase
         $user = User::factory()->create([
             'warehouse_id' => $warehouse->id,
         ]);
+        $this->allow($user, 'simpan pembelian');
 
         $unit = Unit::create([
             'name' => 'Dus',

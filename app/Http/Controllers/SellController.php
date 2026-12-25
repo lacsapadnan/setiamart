@@ -24,6 +24,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Response;
+use Illuminate\Support\Facades\RateLimiter;
 use Maatwebsite\Excel\Facades\Excel;
 use Mike42\Escpos\EscposImage;
 use Mike42\Escpos\PrintConnectors\FilePrintConnector;
@@ -239,15 +240,23 @@ class SellController extends Controller
 
     public function validateMasterPassword(Request $request)
     {
+        // Counted per signed-in user, so one cashier's wrong guesses do not lock out the others.
+        $throttleKey = 'master-password:'.auth()->id();
+        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+            $minutes = (int) ceil(RateLimiter::availableIn($throttleKey) / 60);
+
+            return response()->json([
+                'status' => 'failed',
+                'message' => "Terlalu banyak percobaan password. Coba lagi dalam {$minutes} menit.",
+            ], 429);
+        }
+
         $user = User::role('master')
             ->where('id', $request->user_id)
             ->first();
 
-        if (! $user) {
-            return response()->json(['status' => 'failed']);
-        }
-
-        if (password_verify($request->password, $user->password)) {
+        if ($user && password_verify((string) $request->password, $user->password)) {
+            RateLimiter::clear($throttleKey);
             session([
                 'piutang_authorization' => now()->timestamp,
                 'piutang_authorized_by' => $user->id,
@@ -255,6 +264,8 @@ class SellController extends Controller
 
             return response()->json(['status' => 'success']);
         }
+
+        RateLimiter::hit($throttleKey, 15 * 60);
 
         return response()->json(['status' => 'failed']);
     }

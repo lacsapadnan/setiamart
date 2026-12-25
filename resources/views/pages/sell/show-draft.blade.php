@@ -572,6 +572,7 @@
                 },
                 error: function(error) {
                     console.error('Error validating master user password:', error);
+                    alert(error.responseJSON?.message || 'Gagal memeriksa password. Coba lagi.');
                 }
             });
         }
