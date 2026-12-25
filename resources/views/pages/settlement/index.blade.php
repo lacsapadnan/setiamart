@@ -95,6 +95,7 @@
                             <th>Kasir Penerima</th>
                             <th>Total Telah Diterima</th>
                             <th>Outstanding</th>
+                            <th>Keterangan</th>
                             <th></th>
                         </tr>
                     </thead>
@@ -214,6 +215,11 @@
                             }
                         },
                         {
+                            data: "description",
+                            defaultContent: '-',
+                            render: $.fn.dataTable.render.text()
+                        },
+                        {
                             data: null,
                             orderable: false,
                             render: function(data, type, row) {
@@ -229,7 +235,7 @@
                         }
                     ],
                     columnDefs: [{
-                        target: [5, 9],
+                        target: [5, 10],
                         className: 'min-w-100px'
                     }],
                     select: {

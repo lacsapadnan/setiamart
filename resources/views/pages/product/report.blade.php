@@ -108,6 +108,7 @@
                             <th>Quantity</th>
                             <th>Harga</th>
                             <th>Total Harga</th>
+                            <th>Cabang</th>
                             <th>Kasir</th>
                             <th>Customer</th>
                             <th>Supplier</th>
@@ -209,6 +210,10 @@
                             },
                         },
                         {
+                            data: "warehouse.name",
+                            defaultContent: '-'
+                        },
+                        {
                             data: "user.name",
                             defaultContent: '-'
                         },
@@ -228,7 +233,8 @@
                             defaultContent: '-'
                         },
                         {
-                            data: "description"
+                            data: "description",
+                            render: $.fn.dataTable.render.text()
                         },
                     ],
                 });

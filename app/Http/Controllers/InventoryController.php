@@ -151,6 +151,31 @@ class InventoryController extends Controller
     }
 
     /**
+     * Products at or below their low-stock limit: the cashier's own branch, or every branch for master.
+     */
+    public function lowStock()
+    {
+        $user = auth()->user();
+        $isMaster = $user->hasRole('master');
+
+        $query = Inventory::query()
+            ->join('products', 'products.id', '=', 'inventories.product_id')
+            ->join('warehouses', 'warehouses.id', '=', 'inventories.warehouse_id')
+            ->where('products.isShow', true)
+            ->whereNotNull('products.min_stock')
+            ->whereColumn('inventories.quantity', '<=', 'products.min_stock')
+            ->when(! $isMaster, fn ($q) => $q->where('inventories.warehouse_id', $user->warehouse_id));
+
+        return response()->json([
+            'total' => $query->count(),
+            'items' => $query->orderBy('inventories.quantity')
+                ->orderBy('products.name')
+                ->limit(50)
+                ->get(['products.name as product', 'warehouses.name as warehouse', 'inventories.quantity', 'products.min_stock']),
+        ]);
+    }
+
+    /**
      * Show the form for creating a new resource.
      */
     public function create()

@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Models\Inventory;
 use App\Models\Product;
 use App\Models\SellCart;
+use App\Models\SellCartDraft;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class SellCartService
@@ -144,6 +146,37 @@ class SellCartService
                 'subtotal' => round($sellCart->price * $sellCart->quantity - $sellCart->diskon, 2),
             ],
         ];
+    }
+
+    /**
+     * Cart state the cashier page needs to redraw itself without a reload.
+     *
+     * @param  Collection<int, SellCart|SellCartDraft>  $cart
+     * @return array{html: string, subtotal: string}
+     */
+    public function cartPayload(Collection $cart, string $destroyRoute): array
+    {
+        $subtotal = $cart->sum(fn ($item) => $item->price * $item->quantity - $item->diskon);
+
+        return [
+            'html' => view('pages.sell.partials.cart-rows', compact('cart', 'destroyRoute'))->render(),
+            'subtotal' => number_format($subtotal, 0, ',', '.'),
+        ];
+    }
+
+    /**
+     * Whether a cart line, after its discount, sells below cost. False when the cost is not filled in.
+     */
+    public function isBelowCost(SellCart|SellCartDraft $item): bool
+    {
+        $product = $item->product;
+        $isOutOfTown = auth()->user()->warehouse->isOutOfTown ?? false;
+        // Most products only have the regular cost, so out-of-town branches fall back to it.
+        $costEceran = ($isOutOfTown ? $product->lastest_price_eceran_out_of_town : 0) ?: $product->lastest_price_eceran;
+
+        $cost = $this->unitConverter->convertPriceFromEceran((float) $costEceran, $item->unit_id, $product) * $item->quantity;
+
+        return $item->price * $item->quantity - $item->diskon < $cost;
     }
 
     private function validateSellPriceInput(mixed $priceInput, string $productName, string $unitName): ?string

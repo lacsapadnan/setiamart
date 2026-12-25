@@ -204,7 +204,8 @@
                         },
                         {
                             data: "description",
-                            defaultContent: '-'
+                            defaultContent: '-',
+                            render: $.fn.dataTable.render.text()
                         },
                         {
                             data: "payment_method",

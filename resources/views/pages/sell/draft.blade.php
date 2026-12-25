@@ -16,7 +16,7 @@
             <div class="my-1 d-flex align-items-center position-relative">
                 <i class="ki-duotone ki-magnifier fs-1 position-absolute ms-4"><span class="path1"></span><span
                         class="path2"></span></i> <input type="text" data-kt-filter="search"
-                    class="form-control form-control-solid w-250px ps-14" placeholder="Cari data penjualan">
+                    class="form-control form-control-solid w-250px ps-14" placeholder="Cari data penjualan" autofocus>
             </div>
             <!--end::Search-->
         </div>

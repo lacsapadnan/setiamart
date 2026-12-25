@@ -103,6 +103,7 @@
                 <!--end::Menu-->
             </div>
             <!--end::Theme mode-->
+            @include('partials.low-stock-bell')
             <!--begin::User-->
             <div class="d-flex align-items-center ms-3 ms-lg-4" id="kt_header_user_menu_toggle">
                 <!--begin::Menu- wrapper-->

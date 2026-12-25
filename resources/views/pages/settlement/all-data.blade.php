@@ -89,7 +89,7 @@
                             <th>Tgl Settlement</th>
                             <th>Kasir Penerima</th>
                             <th>Total Diterima</th>
-                            <th>Deskripsi</th>
+                            <th>Keterangan</th>
                             <th>Kas</th>
                             <th>Aksi</th>
                         </tr>
@@ -163,7 +163,10 @@
                             }
                         },
                         {
-                            data: "mutation.description"
+                            data: function(row) {
+                                return row.cashflow?.description || row.mutation?.description || '-';
+                            },
+                            render: $.fn.dataTable.render.text()
                         },
                         {
                             data: "to_treasury"

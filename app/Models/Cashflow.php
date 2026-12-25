@@ -16,6 +16,8 @@ class Cashflow extends Model
         'in',
         'out',
         'payment_method',
+        'kas_id',
+        'settlement_id',
     ];
 
     public function warehouse()

@@ -75,8 +75,7 @@
                             data-placeholder="Pilih customer" data-allow-clear="true" required>
                             <option readonly disabled>Pilih Customer</option>
                             @foreach ($customers as $customer)
-                            <option value="{{ $customer->id }}" {{ $customer->id == $sell->customer_id ? 'selected' : ''
-                                }}>{{ $customer->name }}
+                            <option value="{{ $customer->id }}" @selected($customer->id == old('customer', $sell->customer_id))>{{ $customer->name }}
                             </option>
                             @endforeach
                         </select>
@@ -106,7 +105,7 @@
                 <i class="ki-duotone ki-magnifier fs-1 position-absolute ms-4"><span class="path1"></span><span
                         class="path2"></span></i> <input type="text" data-kt-filter="search"
                     class="form-control form-control-solid w-250px ps-14" placeholder="Cari data inventori"
-                    id="searchInput">
+                    id="searchInput" autofocus>
             </div>
             <!--end::Search-->
         </div>
@@ -168,39 +167,7 @@
                             </tr>
                         </thead>
                         <tbody class="fw-semibold">
-                            @foreach ($cart as $cart)
-                            <tr class="odd" data-cart-id="{{ $cart->id }}">
-                                <td>{{ $loop->iteration }}</td>
-                                <td>{{ $cart->product->group }}</td>
-                                <td>{{ $cart->product->name }}</td>
-                                <td>
-                                    <div class="d-flex align-items-center gap-2">
-                                        <button type="button" class="btn btn-sm btn-light-primary btn-icon qty-decrease" data-cart-id="{{ $cart->id }}">
-                                            <i class="bi bi-dash"></i>
-                                        </button>
-                                        <input type="number" class="form-control form-control-sm text-center qty-input" value="{{ $cart->quantity }}" step="0.01" min="0.01" style="width: 60px;">
-                                        <button type="button" class="btn btn-sm btn-light-primary btn-icon qty-increase" data-cart-id="{{ $cart->id }}">
-                                            <i class="bi bi-plus"></i>
-                                        </button>
-                                    </div>
-                                </td>
-                                <td>{{ $cart->unit->name }}</td>
-                                <td>{{ $cart->diskon ?? 0 }}</td>
-                                <td class="cart-subtotal">
-                                    {{ number_format($cart->price * $cart->quantity - $cart->diskon) }}
-                                </td>
-                                <td>
-                                    <form action="{{ route('penjualan-draft.destroyCart', $cart->id) }}" method="POST">
-                                        @csrf
-                                        @method('delete')
-                                        <input type="hidden" name="product_id" value="{{ $cart->product_id }}">
-                                        <button class="btn btn-sm btn-danger">
-                                            Hapus
-                                        </button>
-                                    </form>
-                                </td>
-                            </tr>
-                            @endforeach
+                            @include('pages.sell.partials.cart-rows', ['destroyRoute' => 'penjualan-draft.destroyCart'])
                         </tbody>
                     </table>
                 </div>
@@ -274,6 +241,12 @@
                         <div class="mb-1" id="sisaDiv" style="display: none;">
                             <label for="sisa" class="col-form-label">Sisa</label>
                             <input type="text" name="sisa" class="form-control" id="sisa" readonly />
+                        </div>
+
+                        <div class="mb-1">
+                            <label for="keterangan" class="col-form-label">Keterangan</label>
+                            <textarea name="keterangan" class="form-control" id="keterangan" rows="2" maxlength="100"
+                                placeholder="Opsional">{{ old('keterangan', $sell->keterangan) }}</textarea>
                         </div>
                     </div>
                 </div>
@@ -614,6 +587,13 @@
         });
 </script>
 
+{{-- Keranjang --}}
+@include('pages.sell.partials.cart-script', [
+    'addUrl' => route('penjualan-draft.addCart'),
+    'quantityUrl' => url('/penjualan-draft/cart'),
+    'isOutOfTown' => auth()->user()->warehouse->isOutOfTown ?? false,
+])
+
 {{-- Datatables Top --}}
 <script>
     "use strict";
@@ -702,24 +682,14 @@
                         {
                             data: "product.price_sell_dus",
                             render: function(data, type, row) {
-                                var formattedPrice = new Intl.NumberFormat('id-ID', {
-                                    style: 'currency',
-                                    currency: 'IDR'
-                                }).format(data);
-                                formattedPrice = formattedPrice.replace(",00", "");
-                                return formattedPrice;
+                                return renderSellPrice(data, row.product, row.product.dus_to_eceran);
                             }
                         },
                         @else
                         {
                             data: "product.price_sell_dus_out_of_town",
                             render: function(data, type, row) {
-                                var formattedPrice = new Intl.NumberFormat('id-ID', {
-                                    style: 'currency',
-                                    currency: 'IDR'
-                                }).format(data);
-                                formattedPrice = formattedPrice.replace(",00", "");
-                                return formattedPrice;
+                                return renderSellPrice(data, row.product, row.product.dus_to_eceran);
                             }
                         },
                         @endif
@@ -749,24 +719,14 @@
                         {
                             data: "product.price_sell_pak",
                             render: function(data, type, row) {
-                                var formattedPrice = new Intl.NumberFormat('id-ID', {
-                                    style: 'currency',
-                                    currency: 'IDR'
-                                }).format(data);
-                                formattedPrice = formattedPrice.replace(",00", "");
-                                return formattedPrice;
+                                return renderSellPrice(data, row.product, row.product.pak_to_eceran);
                             }
                         },
                         @else
                         {
                             data: "product.price_sell_pak_out_of_town",
                             render: function(data, type, row) {
-                                var formattedPrice = new Intl.NumberFormat('id-ID', {
-                                    style: 'currency',
-                                    currency: 'IDR'
-                                }).format(data);
-                                formattedPrice = formattedPrice.replace(",00", "");
-                                return formattedPrice;
+                                return renderSellPrice(data, row.product, row.product.pak_to_eceran);
                             }
                         },
                         @endif
@@ -796,24 +756,14 @@
                         {
                             data: "product.price_sell_eceran",
                             render: function(data, type, row) {
-                                var formattedPrice = new Intl.NumberFormat('id-ID', {
-                                    style: 'currency',
-                                    currency: 'IDR'
-                                }).format(data);
-                                formattedPrice = formattedPrice.replace(",00", "");
-                                return formattedPrice;
+                                return renderSellPrice(data, row.product, 1);
                             }
                         },
                         @else
                         {
                             data: "product.price_sell_eceran_out_of_town",
                             render: function(data, type, row) {
-                                var formattedPrice = new Intl.NumberFormat('id-ID', {
-                                    style: 'currency',
-                                    currency: 'IDR'
-                                }).format(data);
-                                formattedPrice = formattedPrice.replace(",00", "");
-                                return formattedPrice;
+                                return renderSellPrice(data, row.product, 1);
                             }
                         },
                         @endif
@@ -841,79 +791,7 @@
                 });
 
                 $(table).on('click', '.btn-submit', function() {
-                    var rows = $(table).find('tbody tr');
-                    var inputRequests = [];
-
-                    rows.each(function() {
-                        var rowData = datatable.row($(this)).data();
-                        var productId = $(this).find('.btn-submit').data('product-id');
-                        var quantityDus = $(this).find('input[name="quantity_dus"]').val();
-                        var quantityPak = $(this).find('input[name="quantity_pak"]').val();
-                        var quantityEceran = $(this).find('input[name="quantity_eceran"]').val();
-                        var diskonDus = $(this).find('input[name="diskon_dus"]').val();
-                        var diskonPak = $(this).find('input[name="diskon_pak"]').val();
-                        var diskonEceran = $(this).find('input[name="diskon_eceran"]').val();
-                        var unitDus = $(this).find('input[name="unit_dus"]').val();
-                        var unitPak = $(this).find('input[name="unit_pak"]').val();
-                        var unitEceran = $(this).find('input[name="unit_eceran"]').val();
-                        var priceDus = $(this).find('input[name="price_dus"]').val();
-                        var pricePak = $(this).find('input[name="price_pak"]').val();
-                        var priceEceran = $(this).find('input[name="price_eceran"]').val();
-                        var sellId = $(this).find('input[name="sell_id"]').val();
-
-                        var inputRequest = {
-                            product_id: productId,
-                            quantity_dus: quantityDus,
-                            quantity_pak: quantityPak,
-                            quantity_eceran: quantityEceran,
-                            diskon_dus: diskonDus,
-                            diskon_pak: diskonPak,
-                            diskon_eceran: diskonEceran,
-                            unit_dus: unitDus,
-                            unit_pak: unitPak,
-                            unit_eceran: unitEceran,
-                            price_dus: priceDus,
-                            price_pak: pricePak,
-                            price_eceran: priceEceran,
-                            cashier_id: '{{ $sell->cashier_id }}',
-                            sell_id: sellId
-                        };
-
-                        inputRequests.push(inputRequest);
-                    });
-
-                    // Send AJAX request
-                    $.ajax({
-                        url: '{{ route('penjualan-draft.addCart') }}',
-                        type: 'POST',
-                        data: {
-                            requests: inputRequests
-                        },
-                        headers: {
-                            'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
-                        },
-                        success: function(response) {
-                            // reload page
-                            location.reload();
-                        },
-                        error: function(xhr, status, error) {
-                            var message = 'Gagal menambahkan item ke keranjang draft.';
-
-                            if (xhr.status === 422 && xhr.responseJSON) {
-                                if (Array.isArray(xhr.responseJSON.errors) && xhr.responseJSON.errors.length > 0) {
-                                    message = xhr.responseJSON.errors[0];
-                                } else if (xhr.responseJSON.message) {
-                                    message = xhr.responseJSON.message;
-                                }
-                            }
-
-                            if (typeof toastr !== 'undefined') {
-                                toastr.error(message);
-                            } else {
-                                alert(message);
-                            }
-                        }
-                    });
+                    addToCart(datatable, { sell_id: {{ $sell->id }} });
                 });
             }
 
@@ -953,138 +831,4 @@
         });
 </script>
 
-{{-- Datatables Bottom --}}
-<script>
-    "use strict";
-
-        // Initialize the data table
-        var KTDatatablesCart = function() {
-            // Shared variables
-            var table;
-            var datatable;
-
-            // Private functions
-            var initDatatable = function() {
-                // Set date data order
-                const tableRows = table.querySelectorAll('tbody tr');
-
-                // Init datatable --- more info on datatables: https://datatables.net/manual/
-                datatable = $(table).DataTable({
-                    "info": false,
-                    'order': [],
-                    'pageLength': 10,
-                });
-            }
-
-            return {
-                init: function() {
-                    table = document.querySelector('#kt_datatable_cart');
-
-                    if (!table) {
-                        return;
-                    }
-
-                    initDatatable();
-                }
-            };
-        }();
-
-        // On document ready
-        KTUtil.onDOMContentLoaded(function() {
-            KTDatatablesCart.init();
-            // Ensure totals are correct on initial load
-            setTimeout(function() {
-                calculateTotal();
-            }, 100); // Small delay to ensure DOM is fully ready
-        });
-
-        // Cart quantity update handlers
-        function updateCartQuantity(row, newQty, oldQty) {
-            const cartId = row.data('cart-id');
-            const input = row.find('.qty-input');
-            const controls = row.find('.qty-increase, .qty-decrease, .qty-input');
-            const normalizedQty = Number(newQty);
-            const fallbackQty = Number(oldQty);
-
-            if (!Number.isFinite(normalizedQty) || normalizedQty < 0.01) {
-                input.val(fallbackQty);
-                toastr.error('Quantity minimal 0.01');
-                return;
-            }
-
-            if (normalizedQty === fallbackQty) {
-                return;
-            }
-
-            controls.prop('disabled', true);
-
-            $.ajax({
-                url: `/penjualan-draft/cart/${cartId}/quantity`,
-                method: 'PATCH',
-                data: {
-                    quantity: normalizedQty,
-                    _token: '{{ csrf_token() }}'
-                },
-                success: function(response) {
-                    if (response.success) {
-                        input.val(response.data.quantity);
-                        row.find('.cart-subtotal').text(new Intl.NumberFormat('id-ID').format(response.data.subtotal));
-
-                        // Recalculate subtotal from all cart items
-                        let subtotal = 0;
-                        $('tr[data-cart-id]').each(function() {
-                            subtotal += parseIdLocaleNumber($(this).find('.cart-subtotal').text());
-                        });
-
-                        $('#subtotal').val(new Intl.NumberFormat('id-ID').format(subtotal));
-                        calculateTotal();
-                        toastr.success('Quantity updated successfully');
-                    }
-                },
-                error: function(xhr) {
-                    const message = xhr.responseJSON?.message || 'Failed to update quantity';
-                    toastr.error(message);
-                    input.val(fallbackQty);
-                },
-                complete: function() {
-                    controls.prop('disabled', false);
-                }
-            });
-        }
-
-        $(document).on('click', '.qty-increase, .qty-decrease', function() {
-            const button = $(this);
-            const cartId = button.data('cart-id');
-            const row = $(`tr[data-cart-id="${cartId}"]`);
-            const input = row.find('.qty-input');
-            const currentQty = parseFloat(String(input.val()).replace(',', '.')) || 0.01;
-            const isIncrease = button.hasClass('qty-increase');
-            const newQty = isIncrease ? currentQty + 1 : Math.max(0.01, currentQty - 1);
-
-            updateCartQuantity(row, newQty, currentQty);
-        });
-
-        $(document).on('focus', '.qty-input', function() {
-            $(this).data('last-value', parseFloat(String($(this).val()).replace(',', '.')) || 0.01);
-        });
-
-        $(document).on('keydown', '.qty-input', function(event) {
-            if (event.key === 'Enter') {
-                event.preventDefault();
-                $(this).trigger('change');
-            }
-        });
-
-        $(document).on('change', '.qty-input', function() {
-            const input = $(this);
-            const row = input.closest('tr[data-cart-id]');
-            const previousQty = Number(input.data('last-value')) || 0.01;
-            const enteredQty = parseFloat(String(input.val()).replace(',', '.'));
-            const newQty = Math.max(0.01, Number.isFinite(enteredQty) ? enteredQty : previousQty);
-
-            updateCartQuantity(row, newQty, previousQty);
-        });
-
-        // Class definition
-</script>
 @endpush

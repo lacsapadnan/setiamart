@@ -10,6 +10,7 @@ use App\Models\SellCartDraft;
 use App\Models\SellDetail;
 use App\Support\SalePaymentMethodResolver;
 use Carbon\Carbon;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -24,6 +25,23 @@ class SellService
      * @return array{ok: true, type: string, sell_id?: int}|array{ok: false, error: string, with_input?: bool}
      */
     public function store(array $input): array
+    {
+        try {
+            return Sell::withOrderNumberLock(
+                auth()->user()->warehouse_id,
+                auth()->id(),
+                fn () => $this->storeLocked($input)
+            );
+        } catch (LockTimeoutException) {
+            return ['ok' => false, 'error' => 'Transaksi lain sedang disimpan. Silakan coba lagi.', 'with_input' => true];
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @return array{ok: true, type: string, sell_id?: int}|array{ok: false, error: string, with_input?: bool}
+     */
+    private function storeLocked(array $input): array
     {
         $sellCart = SellCart::with(['product', 'unit'])->where('cashier_id', auth()->id())->get();
 
@@ -87,10 +105,13 @@ class SellService
                 throw new InvalidArgumentException('Metode pembayaran tidak dapat ditentukan untuk jurnal kas.');
             }
 
+            $keterangan = $input['keterangan'] ?? null;
+
             $sell = Sell::create([
                 'cashier_id' => auth()->id(),
                 'warehouse_id' => auth()->user()->warehouse_id,
-                'order_number' => $input['order_number'] ?? null,
+                // The number on the form is only a preview and can be stale (second tab, page left open).
+                'order_number' => Sell::generateOrderNumber(auth()->user()->warehouse_id, auth()->id()),
                 'customer_id' => $input['customer'] ?? null,
                 'subtotal' => preg_replace('/[,.]/', '', $input['subtotal'] ?? 0),
                 'grand_total' => preg_replace('/[,.]/', '', $input['grand_total'] ?? 0),
@@ -101,6 +122,7 @@ class SellService
                 'transaction_date' => Carbon::createFromFormat('d/m/Y', $input['transaction_date'])->format('Y-m-d'),
                 'payment_method' => $paymentMethod,
                 'status' => $status,
+                'keterangan' => $keterangan,
             ]);
 
             $customer = Customer::find($input['customer'] ?? null);
@@ -167,7 +189,7 @@ class SellService
                         'price' => ($sc->price * $sc->quantity) - $sc->diskon,
                         'for' => 'KELUAR',
                         'type' => 'PENJUALAN',
-                        'description' => 'Penjualan '.$sell->order_number,
+                        'description' => 'Penjualan '.$sell->order_number.(blank($keterangan) ? '' : ' - '.$keterangan),
                         'created_at' => $now,
                         'updated_at' => $now,
                     ];
@@ -187,7 +209,8 @@ class SellService
                         paymentMethod: $paymentMethod,
                         cash: $cash,
                         transfer: $transfer,
-                        change: $sell->change
+                        change: $sell->change,
+                        keterangan: $keterangan
                     );
                 }
 

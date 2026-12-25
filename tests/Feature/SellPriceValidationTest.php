@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Customer;
 use App\Models\Inventory;
 use App\Models\Product;
 use App\Models\Sell;
@@ -116,7 +117,7 @@ class SellPriceValidationTest extends TestCase
         [$user, $product, $unit] = $this->createSalesContext();
         $sell = Sell::create([
             'cashier_id' => $user->id,
-            'customer_id' => null,
+            'customer_id' => Customer::create(['name' => 'Pelanggan Tes'])->id,
             'warehouse_id' => $user->warehouse_id,
             'order_number' => 'DRAFT-001',
             'subtotal' => 0,
@@ -162,7 +163,7 @@ class SellPriceValidationTest extends TestCase
         [$user, $product, $unit] = $this->createSalesContext();
         $sell = Sell::create([
             'cashier_id' => $user->id,
-            'customer_id' => null,
+            'customer_id' => Customer::create(['name' => 'Pelanggan Tes'])->id,
             'warehouse_id' => $user->warehouse_id,
             'order_number' => 'DRAFT-DEC-001',
             'subtotal' => 0,
@@ -213,7 +214,7 @@ class SellPriceValidationTest extends TestCase
         [$user, $product, $unit] = $this->createSalesContext();
         $sell = Sell::create([
             'cashier_id' => $user->id,
-            'customer_id' => null,
+            'customer_id' => Customer::create(['name' => 'Pelanggan Tes'])->id,
             'warehouse_id' => $user->warehouse_id,
             'order_number' => 'DRAFT-PATCH-001',
             'subtotal' => 0,

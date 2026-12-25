@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Cashflow;
 use App\Models\Settlement;
 use App\Models\TreasuryMutation;
 use App\Models\User;
@@ -35,7 +34,7 @@ class SettlementController extends Controller
 
     public function data()
     {
-        $settlements = Settlement::with('mutation', 'cashier')->orderBy('id', 'desc')->get();
+        $settlements = Settlement::with('mutation', 'cashier', 'cashflow:id,settlement_id,description')->orderBy('id', 'desc')->get();
         return response()->json($settlements);
     }
 
@@ -67,6 +66,7 @@ class SettlementController extends Controller
                     'from_warehouse' => $mutation->fromWarehouse->name,
                     'output_cashier' => $mutation->outputCashier->name,
                     'from_treasury' => $mutation->from_treasury,
+                    'description' => $mutation->description,
                     'amount' => (float)$mutation->amount,
                     'total_received' => (float)$totalReceived,
                     'outstanding' => (float)$outstanding,
@@ -208,7 +208,8 @@ class SettlementController extends Controller
                     warehouseId: (int) $request->from_warehouse,
                     description: $request->description ?? 'Settlement - ' . $mutation->from_treasury,
                     totalReceived: $totalReceived,
-                    outputCashier: (int) $request->output_cashier
+                    outputCashier: (int) $request->output_cashier,
+                    settlementId: $settlement->id
                 );
             }
 
@@ -255,13 +256,12 @@ class SettlementController extends Controller
      */
     public function destroy(string $id)
     {
-        $settlement = Settlement::find($id);
-        $settlement->delete();
+        $settlement = Settlement::findOrFail($id);
 
-        $cashflow = Cashflow::where('for', 'Settlement')->where('user_id', $settlement->cashier_id)->where('warehouse_id', $settlement->to_treasury)->first();
-        if ($cashflow) {
-            $cashflow->delete();
-        }
+        DB::transaction(function () use ($settlement) {
+            $settlement->cashflow?->delete();
+            $settlement->delete();
+        });
 
         return redirect()->back()->with('success', 'Settlement berhasil dihapus');
     }
@@ -330,6 +330,7 @@ class SettlementController extends Controller
                 'from_warehouse' => $mutation->fromWarehouse->name,
                 'output_cashier' => $mutation->outputCashier->name,
                 'from_treasury' => $mutation->from_treasury,
+                'description' => $mutation->description,
                 'amount' => (float)$mutation->amount,
                 'total_received' => (float)$totalReceived,
                 'outstanding' => (float)$outstanding,

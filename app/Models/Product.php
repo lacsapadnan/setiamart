@@ -39,6 +39,7 @@ class Product extends Model
         'price_sell_pak_out_of_town',
         'price_sell_eceran_out_of_town',
         'isShow',
+        'min_stock',
     ];
 
     public function unit_dus()
@@ -71,7 +72,7 @@ class Product extends Model
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
-            ->logOnly(['name', 'price_dus', 'price_pak', 'price_eceran', 'price_sell_dus', 'price_sell_pak', 'price_sell_eceran', 'isShow', 'promo', 'hadiah', 'price_sell_dus_out_of_town', 'price_sell_pak_out_of_town', 'price_sell_eceran_out_of_town', 'promo_out_of_town', 'hadiah_out_of_town'])
+            ->logOnly(['name', 'price_dus', 'price_pak', 'price_eceran', 'price_sell_dus', 'price_sell_pak', 'price_sell_eceran', 'isShow', 'promo', 'hadiah', 'price_sell_dus_out_of_town', 'price_sell_pak_out_of_town', 'price_sell_eceran_out_of_town', 'promo_out_of_town', 'hadiah_out_of_town', 'min_stock'])
             ->logOnlyDirty()
             ->dontSubmitEmptyLogs()
             ->useLogName('product_management')
