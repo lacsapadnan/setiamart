@@ -108,6 +108,7 @@ class PurchaseEditMemoryTest extends TestCase
         $user = User::factory()->create([
             'warehouse_id' => $warehouse->id,
         ]);
+        $this->allow($user, 'update pembelian');
 
         $supplier = Supplier::create([
             'name' => 'Supplier Tes',

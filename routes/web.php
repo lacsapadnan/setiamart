@@ -37,7 +37,7 @@ use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\TreasuryMutationController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\WarehouseController;
-use Illuminate\Support\Facades\Cache;
+use App\Http\Middleware\AuthorizeRoute;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -62,7 +62,7 @@ Route::middleware('auth')->group(function () {
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 });
 
-Route::group(['middleware' => ['auth']], function () {
+Route::group(['middleware' => ['auth', AuthorizeRoute::class]], function () {
     Route::resource('bank', BankController::class)->except(['show', 'create']);
     Route::resource('supplier', SupplierController::class)->except(['show', 'create']);
     Route::resource('customer', CustomerController::class)->except(['show', 'create']);
@@ -268,12 +268,6 @@ Route::group(['middleware' => ['auth']], function () {
     Route::post('/backup-database', [BackupController::class, 'backupDatabase'])
         ->middleware('permission:backup database')
         ->name('backup.database');
-    // redis
-    Route::get('/coba-redis', function () {
-        Cache::put('tes_redis', 'berhasil', 10);
-
-        return Cache::get('tes_redis');
-    });
 
     // Income Statement Routes
     Route::get('/income-statement', [IncomeStatementController::class, 'index'])->name('income-statement.index');

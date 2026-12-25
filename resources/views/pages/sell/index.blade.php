@@ -663,6 +663,7 @@
                 },
                 error: function(error) {
                     console.error('Error validating master user password:', error);
+                    alert(error.responseJSON?.message || 'Gagal memeriksa password. Coba lagi.');
                     // Handle error (e.g., show an error message to the user)
                 }
             });

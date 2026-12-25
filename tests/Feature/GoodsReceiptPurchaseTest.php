@@ -66,7 +66,7 @@ class GoodsReceiptPurchaseTest extends TestCase
         $this->gudang->givePermissionTo(['baca penerimaan barang', 'simpan penerimaan barang', 'update penerimaan barang', 'hapus penerimaan barang']);
 
         $this->purchaser = User::factory()->create(['warehouse_id' => $warehouse->id]);
-        $this->purchaser->givePermissionTo('simpan pembelian');
+        $this->allow($this->purchaser, 'simpan pembelian', 'update pembelian', 'hapus pembelian');
     }
 
     public function test_receipt_adds_stock_immediately(): void
