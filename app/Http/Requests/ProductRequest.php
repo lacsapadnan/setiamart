@@ -45,6 +45,7 @@ class ProductRequest extends FormRequest
             'price_sell_pak_out_of_town' => 'nullable|integer',
             'price_sell_eceran_out_of_town' => 'nullable|integer',
             'isShow' => 'nullable|boolean',
+            'min_stock' => 'nullable|integer|min:0',
             'lastest_price_eceran' => 'nullable|integer',
             'lastest_price_eceran_out_of_town' => 'nullable|integer',
         ];

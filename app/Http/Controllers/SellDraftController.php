@@ -12,8 +12,10 @@ use App\Models\SellDetail;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\CashflowService;
+use App\Services\SellCartService;
 use App\Support\QuantityInputNormalizer;
 use App\Support\SalePaymentMethodResolver;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Response;
@@ -23,7 +25,7 @@ class SellDraftController extends Controller
 {
     protected $cashflowService;
 
-    public function __construct(CashflowService $cashflowService)
+    public function __construct(CashflowService $cashflowService, protected SellCartService $cartService)
     {
         $this->cashflowService = $cashflowService;
     }
@@ -88,10 +90,7 @@ class SellDraftController extends Controller
         $products = Product::all();
         $customers = Customer::all();
         $orderNumber = $sell->order_number;
-        $cart = SellCartDraft::with('product', 'unit')
-            ->where('sell_id', $id)
-            ->orderBy('id', 'desc')
-            ->get();
+        $cart = $this->draftCart($id);
         $subtotal = 0;
         foreach ($cart as $c) {
             $subtotal += $c->price * $c->quantity - $c->diskon;
@@ -115,6 +114,22 @@ class SellDraftController extends Controller
      * Update the specified resource in storage.
      */
     public function update(Request $request, string $id)
+    {
+        $request->validate(['keterangan' => 'nullable|string|max:100']);
+
+        try {
+            return Sell::withOrderNumberLock(
+                auth()->user()->warehouse_id,
+                auth()->id(),
+                fn () => $this->updateLocked($request, $id)
+            );
+        } catch (LockTimeoutException) {
+            return redirect()->back()->withInput()
+                ->withErrors('Transaksi lain sedang disimpan. Silakan coba lagi.');
+        }
+    }
+
+    private function updateLocked(Request $request, string $id)
     {
         $sell = Sell::where('id', $id)->firstOrFail();
         $sellCart = SellCartDraft::where('sell_id', $id)
@@ -164,6 +179,7 @@ class SellDraftController extends Controller
             $sell->transfer = $transfer;
             $sell->change = $change;
             $sell->payment_method = $paymentMethod;
+            $sell->keterangan = $request->keterangan;
             $sell->cashier_id = auth()->id();
             $sell->update();
 
@@ -197,29 +213,21 @@ class SellDraftController extends Controller
         try {
             DB::beginTransaction();
 
-            if ($status !== 'draft' && $sell->cashier_id !== auth()->id()) {
-                $today = date('Ymd');
-                $today = substr($today, 2);
-                $warehouseId = auth()->user()->warehouse_id;
-                $userId = auth()->id();
+            $sell = Sell::lockForUpdate()->findOrFail($id);
+            if ($sell->status !== 'draft') {
+                DB::rollBack();
 
-                $lastOrder = Sell::where('cashier_id', $userId)
-                    ->where('warehouse_id', $warehouseId)
-                    ->whereDate('created_at', now())
-                    ->orderBy('created_at', 'desc')
-                    ->first();
-
-                if ($lastOrder) {
-                    $lastOrderNumberPart = explode('-', $lastOrder->order_number);
-                    $lastOrderNumber = intval(end($lastOrderNumberPart));
-                    $newOrderNumber = $lastOrderNumber + 1;
-                } else {
-                    $newOrderNumber = 1;
-                }
-
-                $formattedOrderNumber = str_pad($newOrderNumber, 4, '0', STR_PAD_LEFT);
-                $sell->order_number = 'PJ-'.$today.'-'.$warehouseId.$userId.'-'.$formattedOrderNumber;
+                return redirect()->route('penjualan.index')
+                    ->withErrors('Draft ini sudah diselesaikan sebelumnya.');
             }
+
+            // The sale counts from the moment it is completed, so its number and dates must be today's.
+            $warehouseId = auth()->user()->warehouse_id;
+            if (! str_starts_with($sell->order_number, Sell::orderNumberPrefix($warehouseId, auth()->id()))) {
+                $sell->order_number = Sell::generateOrderNumber($warehouseId, auth()->id());
+            }
+            $sell->created_at = now();
+            $sell->transaction_date = now()->toDateString();
 
             if ($pay > 0 && $paymentMethod === null) {
                 throw new InvalidArgumentException('Metode pembayaran tidak dapat ditentukan untuk jurnal kas.');
@@ -233,6 +241,7 @@ class SellDraftController extends Controller
             $sell->transfer = $transfer;
             $sell->change = $change;
             $sell->payment_method = $paymentMethod;
+            $sell->keterangan = $request->keterangan;
             $sell->cashier_id = auth()->id();
             $sell->save();
 
@@ -268,7 +277,7 @@ class SellDraftController extends Controller
                     'price' => $sc->price,
                     'for' => 'KELUAR',
                     'type' => 'PENJUALAN',
-                    'description' => 'Penjualan '.$sell->order_number,
+                    'description' => 'Penjualan '.$sell->order_number.(blank($sell->keterangan) ? '' : ' - '.$sell->keterangan),
                 ]);
             }
 
@@ -286,6 +295,7 @@ class SellDraftController extends Controller
                     cash: (float) $cash,
                     transfer: (float) $transfer,
                     change: (float) $sell->change,
+                    keterangan: $sell->keterangan,
                 );
             }
 
@@ -456,7 +466,18 @@ class SellDraftController extends Controller
             return response()->json(['error' => 'Failed to add items to cart.'], 500);
         }
 
-        return response()->json(['success' => 'Items added to cart successfully.'], 200);
+        return response()->json([
+            'success' => 'Items added to cart successfully.',
+            'cart' => $this->cartService->cartPayload($this->draftCart($sellId ?? null), 'penjualan-draft.destroyCart'),
+        ], 200);
+    }
+
+    private function draftCart($sellId)
+    {
+        return SellCartDraft::with('product', 'unit')
+            ->where('sell_id', $sellId)
+            ->orderBy('id', 'desc')
+            ->get();
     }
 
     private function validateSellPriceInput($priceInput, string $productName, string $unitName): ?string
@@ -543,6 +564,13 @@ class SellDraftController extends Controller
             ->where('id', $id)
             ->first();
 
+        // Already deleted, e.g. by a double click
+        if (! $sellCart) {
+            return $request->ajax()
+                ? response()->json(['message' => 'Item keranjang tidak ditemukan'], 404)
+                : redirect()->back()->withErrors('Item keranjang tidak ditemukan');
+        }
+
         $sellCart->delete();
 
         // check unit id is unit_dus, unit_pak, or unit_eceran
@@ -561,6 +589,12 @@ class SellDraftController extends Controller
         }
 
         $inventory->save();
+
+        if ($request->ajax()) {
+            return response()->json([
+                'cart' => $this->cartService->cartPayload($this->draftCart($sellCart->sell_id), 'penjualan-draft.destroyCart'),
+            ]);
+        }
 
         return redirect()->back();
     }
@@ -627,6 +661,7 @@ class SellDraftController extends Controller
                 'quantity' => round((float) $sellCart->quantity, 2),
                 'subtotal' => round((float) $sellCart->price * (float) $sellCart->quantity - (float) $sellCart->diskon, 2),
             ],
+            'cart' => $this->cartService->cartPayload($this->draftCart($sellCart->sell_id), 'penjualan-draft.destroyCart'),
         ]);
     }
 }

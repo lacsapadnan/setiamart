@@ -3,13 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\KasRequest;
-use App\Models\Cashflow;
 use App\Models\Kas;
 use App\Models\KasExpenseItem;
 use App\Models\KasIncomeItem;
 use App\Models\Warehouse;
 use App\Services\CashflowService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Yajra\DataTables\Facades\DataTables;
 
 class KasController extends Controller
@@ -93,24 +93,23 @@ class KasController extends Controller
             $kasExpenseItemId = $request->kas_expense_item_id;
         }
 
-        $kas = Kas::create([
-            'kas_income_item_id' => $kasIncomeItemId,
-            'kas_expense_item_id' => $kasExpenseItemId,
-            'warehouse_id' => $warehouseId,
-            'date' => $request->date,
-            'invoice' => $request->invoice,
-            'type' => $type,
-            'amount' => $request->amount,
-            'description' => $request->description,
-        ]);
+        $kas = DB::transaction(function () use ($request, $kasIncomeItemId, $kasExpenseItemId, $warehouseId, $type) {
+            $kas = Kas::create([
+                'kas_income_item_id' => $kasIncomeItemId,
+                'kas_expense_item_id' => $kasExpenseItemId,
+                'warehouse_id' => $warehouseId,
+                'date' => $request->date,
+                'invoice' => $request->invoice,
+                'type' => $type,
+                'amount' => $request->amount,
+                'description' => $request->description,
+            ]);
 
-        // Handle cashflow using service
-        $this->cashflowService->handleKasTransaction(
-            warehouseId: $warehouseId,
-            type: $type,
-            description: $request->description,
-            amount: $request->amount
-        );
+            // Handle cashflow using service
+            $this->cashflowService->handleKasTransaction($kas);
+
+            return $kas;
+        });
 
         return redirect()->back()->with('success', 'Kas ' . $kas->invoice . ' berhasil ditambahkan.');
     }
@@ -166,41 +165,24 @@ class KasController extends Controller
             $kasExpenseItemId = $request->kas_expense_item_id;
         }
 
-        // Update the kas record
-        $kas->update([
-            'kas_income_item_id' => $kasIncomeItemId,
-            'kas_expense_item_id' => $kasExpenseItemId,
-            'warehouse_id' => $warehouseId,
-            'date' => $request->date,
-            'type' => $type,
-            'amount' => $request->amount,
-            'description' => $request->description,
-        ]);
+        $cashflowUpdated = DB::transaction(function () use ($kas, $request, $kasIncomeItemId, $kasExpenseItemId, $warehouseId, $type) {
+            // Update the kas record
+            $kas->update([
+                'kas_income_item_id' => $kasIncomeItemId,
+                'kas_expense_item_id' => $kasExpenseItemId,
+                'warehouse_id' => $warehouseId,
+                'date' => $request->date,
+                'type' => $type,
+                'amount' => $request->amount,
+                'description' => $request->description,
+            ]);
 
-        // Update corresponding cashflow record
-        $cashflow = Cashflow::where('for', $kas->type === 'Kas Masuk' ? 'Kas Masuk' : 'Kas Keluar')
-            ->where('description', $kas->description)
-            ->where('warehouse_id', $kas->warehouse_id)
-            ->first();
+            // Update corresponding cashflow record
+            return $this->cashflowService->updateKasCashflow($kas);
+        });
 
-        if ($cashflow) {
-            if ($type === 'Kas Masuk') {
-                $cashflow->update([
-                    'warehouse_id' => $warehouseId,
-                    'for' => 'Kas Masuk',
-                    'description' => $request->description,
-                    'in' => $request->amount,
-                    'out' => 0,
-                ]);
-            } else {
-                $cashflow->update([
-                    'warehouse_id' => $warehouseId,
-                    'for' => 'Kas Keluar',
-                    'description' => $request->description,
-                    'in' => 0,
-                    'out' => $request->amount,
-                ]);
-            }
+        if (! $cashflowUpdated) {
+            return redirect()->back()->with('warning', 'Kas ' . $kas->invoice . ' berhasil diperbarui, tetapi cashflow pasangannya tidak ditemukan. Cek manual di laporan.');
         }
 
         return redirect()->back()->with('success', 'Kas ' . $kas->invoice . ' berhasil diperbarui.');
@@ -212,7 +194,17 @@ class KasController extends Controller
     public function destroy(string $id)
     {
         $kas = Kas::findOrFail($id);
-        $kas->delete();
+
+        $cashflowDeleted = DB::transaction(function () use ($kas) {
+            $deleted = $kas->cashflow?->delete() ?? false;
+            $kas->delete();
+
+            return $deleted;
+        });
+
+        if (! $cashflowDeleted) {
+            return redirect()->back()->with('warning', 'Kas ' . $kas->invoice . ' berhasil dihapus, tetapi cashflow pasangannya tidak ditemukan. Cek manual di laporan.');
+        }
 
         return redirect()->back()->with('success', 'Kas ' . $kas->invoice . ' berhasil dihapus.');
     }

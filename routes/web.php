@@ -164,6 +164,7 @@ Route::group(['middleware' => ['auth']], function () {
     Route::get('penjualan-retur/api/available-quantities/{sellId}/{productId}', [SellReturController::class, 'getAvailableReturnQuantities'])->name('api.retur-available-quantities');
     Route::get('pembelian-retur/api/data-detail/{id}', [PurchaseReturController::class, 'dataDetail'])->name('api.retur-pembelian-detail');
     Route::get('data-all/api/data', [InventoryController::class, 'dataAll'])->name('api.data-all');
+    Route::get('inventory/api/low-stock', [InventoryController::class, 'lowStock'])->name('api.low-stock');
     Route::get('permission/api/data', [PermissionController::class, 'data'])->name('api.permission');
     Route::get('user/api/data', [UserController::class, 'data'])->name('api.user');
     Route::get('kas/api/data', [KasController::class, 'data'])->name('api.kas');

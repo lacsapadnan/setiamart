@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Customer;
 use App\Models\Inventory;
 use App\Models\Product;
+use App\Models\Sell;
 use App\Models\SellCart;
 use App\Models\Unit;
 use App\Models\User;
@@ -105,7 +106,7 @@ class SellPiutangAuthorizationTest extends TestCase
         $errors = session('errors');
         $this->assertStringContainsString('otorisasi', $errors->first());
 
-        $this->assertDatabaseMissing('sells', ['order_number' => 'PJ-TEST-001']);
+        $this->assertDatabaseCount('sells', 0);
     }
 
     public function test_store_rejects_piutang_with_expired_authorization(): void
@@ -137,7 +138,7 @@ class SellPiutangAuthorizationTest extends TestCase
         $response->assertRedirect();
         $response->assertSessionHasErrors();
 
-        $this->assertDatabaseMissing('sells', ['order_number' => 'PJ-TEST-002']);
+        $this->assertDatabaseCount('sells', 0);
     }
 
     public function test_store_accepts_piutang_with_valid_master_authorization(): void
@@ -166,7 +167,8 @@ class SellPiutangAuthorizationTest extends TestCase
             ]);
 
         $this->assertDatabaseHas('sells', [
-            'order_number' => 'PJ-TEST-003',
+            // The number is assigned by the server, whatever the form sent.
+            'order_number' => Sell::orderNumberPrefix($warehouse->id, $cashier->id).'0001',
             'status' => 'piutang',
         ]);
 
@@ -195,7 +197,8 @@ class SellPiutangAuthorizationTest extends TestCase
         ]);
 
         $this->assertDatabaseHas('sells', [
-            'order_number' => 'PJ-TEST-004',
+            // The number is assigned by the server, whatever the form sent.
+            'order_number' => Sell::orderNumberPrefix($warehouse->id, $cashier->id).'0001',
             'status' => 'lunas',
         ]);
     }

@@ -36,6 +36,11 @@ class Kas extends Model
         return $this->belongsTo(Warehouse::class);
     }
 
+    public function cashflow()
+    {
+        return $this->hasOne(Cashflow::class);
+    }
+
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
