@@ -277,7 +277,7 @@
                     });
 
                     if (inputRequests.length === 0) {
-                        alert('Please select at least one row and enter an amount greater than 0.');
+                        toastr.warning('Centang minimal satu baris dan isi jumlah lebih dari 0.');
                         return;
                     }
 
@@ -294,12 +294,12 @@
                             'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
                         },
                         success: function(response) {
-                            alert('Settlements created successfully!');
+                            toastr.success('Settlement berhasil dibuat');
                             datatable.draw(false); // Reload table data without resetting pagination
                         },
                         error: function(xhr, status, error) {
                             console.error('Error:', xhr.responseText);
-                            var errorMessage = 'An error occurred while processing the request.';
+                            var errorMessage = 'Terjadi kesalahan saat memproses settlement. Silakan coba lagi.';
 
                             try {
                                 var errorResponse = JSON.parse(xhr.responseText);
@@ -308,7 +308,7 @@
                                 // Use default message
                             }
 
-                            alert('Error: ' + errorMessage);
+                            toastr.error(errorMessage, '', { escapeHtml: true });
                         }
                     });
                 });
