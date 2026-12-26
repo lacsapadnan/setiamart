@@ -352,9 +352,6 @@
 @endsection
 
 @push('addon-script')
-<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-<script src="{{ URL::asset('assets/plugins/global/plugins.bundle.js') }}"></script>
-<script src="{{ URL::asset('assets/plugins/custom/datatables/datatables.bundle.js') }}"></script>
 
 {{-- calculated form --}}
 <script>
@@ -581,7 +578,7 @@
         }
 
         // Get the grand total (including tax and discount)
-        var subtotal = parseFloat(document.getElementById('subtotal').value.replace(/[^0-9.-]+/g, '')) || 0;
+        var subtotal = parseIdLocaleNumber(document.getElementById('subtotal').value);
         var tax = currentTax();
         var potongan = currentPotongan();
         const grandTotal = subtotal + tax - potongan;

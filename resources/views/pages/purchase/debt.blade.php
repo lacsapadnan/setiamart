@@ -433,7 +433,6 @@
 @endsection
 
 @push('addon-script')
-<script src="assets/plugins/custom/datatables/datatables.bundle.js"></script>
 <script>
     function formatNumber(input) {
             // Hapus semua karakter non-digit
@@ -748,7 +747,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
                 debtRows += `
                     <tr>
-                        <td class="ps-0">${item.supplier?.name || 'N/A'}</td>
+                        <td class="ps-0">${escapeHtml(item.supplier?.name || 'N/A')}</td>
                         <td class="text-danger fw-semibold">${formattedAmount}</td>
                         <td class="text-muted fs-8">${date}</td>
                     </tr>
@@ -804,7 +803,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
                 creditRows += `
                     <tr>
-                        <td class="ps-0">${item.customer?.name || 'N/A'}</td>
+                        <td class="ps-0">${escapeHtml(item.customer?.name || 'N/A')}</td>
                         <td class="text-success fw-semibold">${formattedAmount}</td>
                         <td class="text-muted fs-8">${date}</td>
                     </tr>
@@ -989,9 +988,9 @@ function renderDebtProductsPage() {
             productsHtml += `
                 <tr>
                     <td class="text-center">${actualIndex}</td>
-                    <td>${detail.product?.name || '-'}</td>
+                    <td>${escapeHtml(detail.product?.name || '-')}</td>
                     <td class="text-center">${detail.quantity || 0}</td>
-                    <td class="text-center">${detail.unit?.name || '-'}</td>
+                    <td class="text-center">${escapeHtml(detail.unit?.name || '-')}</td>
                     <td class="text-end">${unitPrice}</td>
                     <td class="text-end">${totalPrice}</td>
                 </tr>

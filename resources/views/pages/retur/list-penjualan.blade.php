@@ -79,8 +79,6 @@
 @endsection
 
 @push('addon-script')
-<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-<script src="{{ URL::asset('assets/plugins/custom/datatables/datatables.bundle.js') }}"></script>
 
 {{-- Datatables --}}
 <script>
@@ -99,6 +97,7 @@
 
                 // Init datatable --- more info on datatables: https://datatables.net/manual/
                 datatable = $(table).DataTable({
+                    columnDefs: [{ targets: '_all', render: data => data }], // already escaped by the server
                     "info": true,
                     'processing': true,
                     'serverSide': true,

@@ -108,7 +108,6 @@
 @endsection
 
 @push('addon-script')
-<script src="assets/plugins/custom/datatables/datatables.bundle.js"></script>
 <script>
     "use strict";
 
@@ -119,6 +118,7 @@ var KTDatatablesExample = function() {
     // Private functions
     var initDatatable = function() {
         datatable = $(table).DataTable({
+            columnDefs: [{ targets: '_all', render: data => data }], // already escaped by the server
             processing: true,
             serverSide: true,
             order: [[0, 'desc']], // Order by date desc by default
@@ -236,6 +236,7 @@ var KTDatatablesExample = function() {
                                 $('body').append(tempDiv);
 
                                 var tempDT = tempTable.DataTable({
+                                    columnDefs: [{ targets: '_all', render: data => data }], // already escaped by the server
                                     data: response,
                                     columns: [
                                         { data: "formatted_date" },

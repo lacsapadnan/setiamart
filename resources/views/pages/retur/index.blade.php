@@ -132,7 +132,6 @@
 @endsection
 
 @push('addon-script')
-<script src="assets/plugins/custom/datatables/datatables.bundle.js"></script>
 <script>
     "use strict";
 
@@ -161,7 +160,7 @@
                     "columns": [{
                             "data": "sell.order_number",
                             "render": function(data, type, row) {
-                                return data ? data : '-';
+                                return data ? escapeHtml(data) : '-';
                             }
                         },
                         {
@@ -170,7 +169,7 @@
                         {
                             "data": "warehouse.name",
                             "render": function(data, type, row) {
-                                return data ? data : '-';
+                                return data ? escapeHtml(data) : '-';
                             }
                         },
                         {
@@ -180,7 +179,7 @@
                         {
                             "data": "sell.customer.name",
                             "render": function(data, type, row) {
-                                return data ? data : '-';
+                                return data ? escapeHtml(data) : '-';
                             }
                         },
                         {

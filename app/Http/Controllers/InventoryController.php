@@ -151,28 +151,52 @@ class InventoryController extends Controller
     }
 
     /**
-     * Products at or below their low-stock limit: the cashier's own branch, or every branch for master.
+     * Navbar bell: the total and the lowest few. The full list is on the low-stock page.
      */
     public function lowStock()
     {
-        $user = auth()->user();
-        $isMaster = $user->hasRole('master');
+        $query = $this->lowStockQuery();
 
-        $query = Inventory::query()
+        return response()->json([
+            'total' => $query->count(),
+            'items' => $query->limit(10)->get(),
+        ]);
+    }
+
+    public function lowStockPage(Request $request)
+    {
+        $isMaster = auth()->user()->hasRole('master');
+        $search = $request->string('search')->trim()->toString();
+        $warehouseId = $isMaster ? $request->integer('warehouse_id') : 0;
+
+        $items = $this->lowStockQuery()
+            ->when($search !== '', fn ($q) => $q->where('products.name', 'LIKE', '%'.$search.'%'))
+            ->when($warehouseId, fn ($q) => $q->where('inventories.warehouse_id', $warehouseId))
+            ->paginate(25)
+            ->withQueryString();
+        $warehouses = $isMaster ? Warehouse::orderBy('name')->get(['id', 'name']) : collect();
+
+        return view('pages.inventory.low-stock', compact('items', 'warehouses', 'isMaster', 'search', 'warehouseId'));
+    }
+
+    /**
+     * Products at or below their low-stock limit: the user's own branch, or every branch for master.
+     */
+    private function lowStockQuery()
+    {
+        $user = auth()->user();
+
+        return Inventory::query()
             ->join('products', 'products.id', '=', 'inventories.product_id')
             ->join('warehouses', 'warehouses.id', '=', 'inventories.warehouse_id')
             ->where('products.isShow', true)
             ->whereNotNull('products.min_stock')
             ->whereColumn('inventories.quantity', '<=', 'products.min_stock')
-            ->when(! $isMaster, fn ($q) => $q->where('inventories.warehouse_id', $user->warehouse_id));
-
-        return response()->json([
-            'total' => $query->count(),
-            'items' => $query->orderBy('inventories.quantity')
-                ->orderBy('products.name')
-                ->limit(50)
-                ->get(['products.name as product', 'warehouses.name as warehouse', 'inventories.quantity', 'products.min_stock']),
-        ]);
+            ->when(! $user->hasRole('master'), fn ($q) => $q->where('inventories.warehouse_id', $user->warehouse_id))
+            ->select(['products.name as product', 'warehouses.name as warehouse', 'inventories.quantity', 'products.min_stock'])
+            ->orderBy('inventories.quantity')
+            ->orderBy('products.name')
+            ->orderBy('inventories.id');
     }
 
     /**

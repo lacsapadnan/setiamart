@@ -104,8 +104,14 @@ class SellCartService
         $cartProductId = $sellCart->product_id;
         $quantity = $sellCart->quantity;
 
-        // Delete the cart item
-        $sellCart->delete();
+        // Delete the cart item. Only the request that really deletes it may return the stock.
+        if (! SellCart::whereKey($sellCart->id)->delete()) {
+            return [
+                'ok' => false,
+                'message' => 'Item keranjang tidak ditemukan',
+                'status' => 404,
+            ];
+        }
 
         // Restore inventory
         $this->increaseInventory($cartProductId, $quantity, $unitId);
@@ -130,9 +136,7 @@ class SellCartService
 
         // Restore old quantity to inventory, then deduct new quantity
         if ($inventory && $product) {
-            $inventory->quantity += $this->unitConverter->convertToEceran($oldQuantity, $sellCart->unit_id, $product);
-            $inventory->quantity -= $this->unitConverter->convertToEceran($newQuantity, $sellCart->unit_id, $product);
-            $inventory->save();
+            $inventory->increment('quantity', $this->unitConverter->convertToEceran($oldQuantity - $newQuantity, $sellCart->unit_id, $product));
         }
 
         // Update cart quantity
@@ -258,8 +262,7 @@ class SellCartService
             return;
         }
 
-        $inventory->quantity -= $this->unitConverter->convertToEceran($quantity, $unitId, $product);
-        $inventory->save();
+        $inventory->decrement('quantity', $this->unitConverter->convertToEceran($quantity, $unitId, $product));
     }
 
     private function increaseInventory(int|string $productId, float|int|string $quantity, int|string $unitId): void
@@ -275,7 +278,6 @@ class SellCartService
             return;
         }
 
-        $inventory->quantity += $this->unitConverter->convertToEceran($quantity, $unitId, $product);
-        $inventory->save();
+        $inventory->increment('quantity', $this->unitConverter->convertToEceran($quantity, $unitId, $product));
     }
 }

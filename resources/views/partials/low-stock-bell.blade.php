@@ -8,12 +8,13 @@
             <span class="path2"></span>
             <span class="path3"></span>
         </i>
-        <span id="low_stock_badge"
-            class="top-0 position-absolute start-100 translate-middle badge badge-circle badge-danger fs-9 w-auto px-1 d-none"></span>
+        <span id="low_stock_badge" style="height: 20px; min-width: 20px"
+            class="top-0 position-absolute start-100 translate-middle badge badge-danger rounded-pill justify-content-center fs-9 lh-1 px-1 py-0 d-none"></span>
     </button>
     <div class="menu menu-sub menu-sub-dropdown menu-column w-300px w-lg-350px" data-kt-menu="true">
         <div class="px-5 py-4 fw-bold fs-6 border-bottom">Stok Rendah</div>
         <div id="low_stock_list" class="px-5 py-2 overflow-auto mh-300px"></div>
+        <a href="{{ route('stok-rendah') }}" class="px-5 py-3 text-center fw-semibold border-top">Lihat semua</a>
     </div>
 </div>
 <script>

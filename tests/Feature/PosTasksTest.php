@@ -256,6 +256,52 @@ class PosTasksTest extends TestCase
         $this->assertDatabaseCount('cashflows', 0);
     }
 
+    public function test_bulk_settlement_saves_and_links_its_cashflow(): void
+    {
+        $master = $this->user('master');
+        $mutation = TreasuryMutation::create([
+            'from_warehouse' => $this->warehouse->id,
+            'output_cashier' => $master->id,
+            'from_treasury' => 'Kas Kecil',
+            'amount' => 20650000, 'description' => 'catatan mutasi', 'input_date' => now()->toDateString(),
+        ]);
+
+        $this->actingAs($master)->postJson(route('settlement.store'), [
+            'requests' => [['mutation_id' => $mutation->id, 'total_received' => 20000000]],
+        ])->assertOk();
+
+        $settlement = Settlement::sole();
+        $this->assertEquals(20000000, $settlement->total_received);
+        $this->assertEquals(650000, $settlement->outstanding);
+        $this->assertEquals(20000000, $settlement->cashflow->in);
+    }
+
+    public function test_settlement_cannot_exceed_outstanding(): void
+    {
+        $master = $this->user('master');
+        $mutation = TreasuryMutation::create([
+            'from_warehouse' => $this->warehouse->id,
+            'output_cashier' => $master->id,
+            'from_treasury' => 'Kas Kecil',
+            'amount' => 10000, 'description' => 'catatan mutasi', 'input_date' => now()->toDateString(),
+        ]);
+        $pay = fn (int $amount) => $this->actingAs($master)->post(url('settlement/simpan'), [
+            'mutation_id' => $mutation->id, 'amount' => $amount, 'output_cashier' => $master->id,
+            'from_warehouse' => $this->warehouse->id, 'from_treasury' => 'Kas Kecil',
+        ]);
+
+        $pay(4000)->assertSessionHas('success');
+        $pay(6001)->assertSessionHasErrors(['error' => 'Jumlah melebihi outstanding. Maksimal Rp 6.000']);
+        $this->postJson(route('settlement.store'), [
+            'requests' => [['mutation_id' => $mutation->id, 'total_received' => 6001]],
+        ])->assertStatus(422);
+        $this->assertDatabaseCount('settlements', 1);
+        $this->assertDatabaseCount('cashflows', 1);
+
+        $pay(6000)->assertSessionHasNoErrors();
+        $this->assertEquals(10000, Settlement::sum('total_received'));
+    }
+
     // ---------------------------------------------------------------
     // Keranjang tanpa reload
     // ---------------------------------------------------------------
@@ -326,6 +372,30 @@ class PosTasksTest extends TestCase
         $this->actingAs($this->user('master'))->getJson(route('api.low-stock'))
             ->assertJsonPath('total', 2)
             ->assertJsonPath('items.0.warehouse', 'Cabang B');
+    }
+
+    public function test_low_stock_page_follows_the_users_branch_and_bell_is_capped(): void
+    {
+        // The navbar looks these up by name and fails when they do not exist.
+        foreach (['baca absensi', 'baca gaji', 'baca hutang', 'baca inventory', 'baca kas', 'baca mutasi', 'baca pembelian', 'baca penerimaan barang', 'baca penjualan', 'baca pindah stok', 'baca piutang', 'baca retur', 'hapus gaji', 'kelola absensi', 'simpan gaji', 'update gaji'] as $permission) {
+            \Spatie\Permission\Models\Permission::firstOrCreate(['name' => $permission, 'guard_name' => 'web']);
+        }
+        $other = $this->warehouse('Cabang B');
+        foreach (range(1, 12) as $i) {
+            $product = $this->product("Barang $i", ['min_stock' => 5]);
+            Inventory::create(['warehouse_id' => $this->warehouse->id, 'product_id' => $product->id, 'quantity' => $i === 1 ? -3 : 1]);
+        }
+        Inventory::create(['warehouse_id' => $other->id, 'product_id' => $this->product('Khusus B', ['min_stock' => 5])->id, 'quantity' => 0]);
+
+        $this->actingAs($this->user('kasir'));
+        $this->getJson(route('api.low-stock'))->assertJsonPath('total', 12)->assertJsonCount(10, 'items')->assertJsonPath('items.0.quantity', -3);
+        // A cashier cannot reach another branch through the filter.
+        $this->get(route('stok-rendah', ['warehouse_id' => $other->id]))->assertOk()->assertSee('Barang 12')->assertDontSee('Khusus B');
+
+        $this->actingAs($this->user('master'));
+        $this->get(route('stok-rendah'))->assertSee('Barang 12')->assertSee('Khusus B');
+        $this->get(route('stok-rendah', ['warehouse_id' => $other->id]))->assertSee('Khusus B')->assertDontSee('Barang 12');
+        $this->get(route('stok-rendah', ['search' => 'khusus']))->assertSee('Khusus B')->assertDontSee('Barang 12');
     }
 
     public function test_product_report_includes_branch_name(): void

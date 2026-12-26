@@ -93,9 +93,9 @@
                             <th>Kas Pengirim</th>
                             <th>Total</th>
                             <th>Kasir Penerima</th>
+                            <th>Keterangan</th>
                             <th>Total Telah Diterima</th>
                             <th>Outstanding</th>
-                            <th>Keterangan</th>
                             <th></th>
                         </tr>
                     </thead>
@@ -110,7 +110,6 @@
 @endsection
 
 @push('addon-script')
-<script src="{{ URL::asset('assets/plugins/custom/datatables/datatables.bundle.js') }}"></script>
 <script>
     "use strict";
 
@@ -188,6 +187,11 @@
                             data: "output_cashier"
                         },
                         {
+                            data: "description",
+                            defaultContent: '-',
+                            render: $.fn.dataTable.render.text()
+                        },
+                        {
                             data: "total_received", // Make sure this matches the property name in your data source
                             render: function(data, type, row) {
                                 // Input is the amount received now; the amount already received is shown below it
@@ -197,7 +201,7 @@
                                 }).format(data || 0).replace(",00", "");
 
                                 return `
-                                    <input type="number" name="total_received" class="form-control" min="1" max="${row.outstanding}" placeholder="Jumlah diterima">
+                                    <input type="text" inputmode="numeric" data-rupiah name="total_received" class="form-control min-w-200px" placeholder="Jumlah diterima">
                                     <input type="hidden" name="mutation_id" value="${row.id}">
                                     <div class="text-muted fs-7 mt-1">Sudah diterima: ${received}</div>
                                 `;
@@ -213,11 +217,6 @@
                                 formattedPrice = formattedPrice.replace(",00", "");
                                 return formattedPrice;
                             }
-                        },
-                        {
-                            data: "description",
-                            defaultContent: '-',
-                            render: $.fn.dataTable.render.text()
                         },
                         {
                             data: null,
@@ -262,7 +261,7 @@
 
                             // Clean the value - remove currency formatting
                             if (typeof totalReceived === 'string') {
-                                totalReceived = totalReceived.replace(/[^0-9.]/g, '');
+                                totalReceived = totalReceived.replace(/\D/g, '');
                             }
 
                             // Validate that we have required data
@@ -387,6 +386,24 @@
         });
 </script>
 <script>
+    // Show thousand separators while typing (20650000 becomes 20.650.000) and keep the cursor in place
+    $(document).on('input', '[data-rupiah]', function() {
+        const digitsAfterCursor = this.value.slice(this.selectionStart).replace(/\D/g, '').length;
+        const digits = this.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+        this.value = digits.replace(/\B(?=(\d{3})+$)/g, '.');
+
+        let position = this.value.length;
+        for (let left = digitsAfterCursor; left > 0 && position > 0; position--) {
+            if (this.value[position - 1] !== '.') left--;
+        }
+        this.setSelectionRange(position, position);
+    });
+
+    // The server expects plain digits
+    $('#kt_modal_1 form').on('submit', function() {
+        $(this).find('[data-rupiah]').val((i, value) => value.replace(/\D/g, ''));
+    });
+
     $(document).on('click', '.btn-open-modal', function() {
             var amount = $(this).data('amount');
             var outstanding = $(this).data('outstanding');

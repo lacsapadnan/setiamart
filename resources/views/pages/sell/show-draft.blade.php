@@ -263,9 +263,6 @@
 @endsection
 
 @push('addon-script')
-<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-<script src="{{ URL::asset('assets/plugins/global/plugins.bundle.js') }}"></script>
-<script src="{{ URL::asset('assets/plugins/custom/datatables/datatables.bundle.js') }}"></script>
 
 {{-- calculated form --}}
 <script>
@@ -410,7 +407,7 @@
             }
 
             // Use subtotal as the base for calculation (this is the grand total we need to reach)
-            const subtotal = parseFloat(document.getElementById('subtotal').value.replace(/[^0-9.-]+/g, '')) || 0;
+            const subtotal = parseIdLocaleNumber(document.getElementById('subtotal').value);
             const inputValue = parseFloat(inputElement.value.replace(/[^0-9.-]+/g, '')) || 0;
 
             // Calculate remaining amount needed

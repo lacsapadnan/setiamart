@@ -270,8 +270,7 @@ class PurchaseDraftController extends Controller
                 }
 
                 if ($inventory) {
-                    $inventory->quantity += $quantity;
-                    $inventory->save();
+                    $inventory->increment('quantity', $quantity);
                 } else {
                     Inventory::create([
                         'warehouse_id' => auth()->user()->warehouse_id,
