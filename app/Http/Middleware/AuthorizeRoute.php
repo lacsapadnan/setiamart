@@ -142,7 +142,7 @@ class AuthorizeRoute
             'simpan inventory' => ['create', 'store'],
             'update inventory' => ['edit', 'update'],
             'hapus inventory' => ['destroy'],
-            self::ANYONE => ['lowStock'], // navbar bell, limited to the user's branch
+            self::ANYONE => ['lowStock', 'lowStockPage'], // navbar bell and its page, limited to the user's branch
         ],
         Controllers\SendStockController::class => [
             'baca pindah stok' => ['index', 'data', 'show', 'print', 'create', 'store', 'edit', 'update', 'addCart', 'updateCartQuantity', 'destroyCart'],

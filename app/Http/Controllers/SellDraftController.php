@@ -349,14 +349,12 @@ class SellDraftController extends Controller
                 ->first();
 
             if ($sc->unit_id == $sc->product->unit_dus) {
-                $inventory->quantity += $sc->quantity * $sc->product->dus_to_eceran;
+                $inventory->increment('quantity', $sc->quantity * $sc->product->dus_to_eceran);
             } elseif ($sc->unit_id == $sc->product->unit_pak) {
-                $inventory->quantity += $sc->quantity * $sc->product->pak_to_eceran;
+                $inventory->increment('quantity', $sc->quantity * $sc->product->pak_to_eceran);
             } elseif ($sc->unit_id == $sc->product->unit_eceran) {
-                $inventory->quantity += $sc->quantity;
+                $inventory->increment('quantity', $sc->quantity);
             }
-
-            $inventory->save();
         }
 
         // Delete associated cashflows (in case draft was converted and then reverted)
@@ -548,14 +546,12 @@ class SellDraftController extends Controller
             ->first();
 
         if ($unitId == $product->unit_dus) {
-            $inventory->quantity -= $quantity * $product->dus_to_eceran;
+            $inventory->decrement('quantity', $quantity * $product->dus_to_eceran);
         } elseif ($unitId == $product->unit_pak) {
-            $inventory->quantity -= $quantity * $product->pak_to_eceran;
+            $inventory->decrement('quantity', $quantity * $product->pak_to_eceran);
         } elseif ($unitId == $product->unit_eceran) {
-            $inventory->quantity -= $quantity;
+            $inventory->decrement('quantity', $quantity);
         }
-
-        $inventory->save();
     }
 
     public function destroyCart(Request $request, $id)
@@ -564,14 +560,12 @@ class SellDraftController extends Controller
             ->where('id', $id)
             ->first();
 
-        // Already deleted, e.g. by a double click
-        if (! $sellCart) {
+        // Already deleted, e.g. by a double click. Only the request that really deletes it may return the stock.
+        if (! $sellCart || ! SellCartDraft::whereKey($sellCart->id)->delete()) {
             return $request->ajax()
                 ? response()->json(['message' => 'Item keranjang tidak ditemukan'], 404)
                 : redirect()->back()->withErrors('Item keranjang tidak ditemukan');
         }
-
-        $sellCart->delete();
 
         // check unit id is unit_dus, unit_pak, or unit_eceran
         $unitId = $sellCart->unit_id;
@@ -581,14 +575,12 @@ class SellDraftController extends Controller
             ->first();
 
         if ($unitId == $product->unit_dus) {
-            $inventory->quantity += $sellCart->quantity * $product->dus_to_eceran;
+            $inventory->increment('quantity', $sellCart->quantity * $product->dus_to_eceran);
         } elseif ($unitId == $product->unit_pak) {
-            $inventory->quantity += $sellCart->quantity * $product->pak_to_eceran;
+            $inventory->increment('quantity', $sellCart->quantity * $product->pak_to_eceran);
         } elseif ($unitId == $product->unit_eceran) {
-            $inventory->quantity += $sellCart->quantity;
+            $inventory->increment('quantity', $sellCart->quantity);
         }
-
-        $inventory->save();
 
         if ($request->ajax()) {
             return response()->json([
@@ -622,33 +614,15 @@ class SellDraftController extends Controller
         $oldQuantity = round((float) $sellCart->quantity, 2);
         $newQuantity = round((float) $request->quantity, 2);
 
-        // Restore old quantity to inventory
-        if ($sellCart->unit_id == $product->unit_dus) {
-            $inventory->quantity += $oldQuantity * $product->dus_to_eceran;
-        } elseif ($sellCart->unit_id == $product->unit_pak) {
-            $inventory->quantity += $oldQuantity * $product->pak_to_eceran;
-        } elseif ($sellCart->unit_id == $product->unit_eceran) {
-            $inventory->quantity += $oldQuantity;
-        }
+        $eceranPerUnit = match (true) {
+            $sellCart->unit_id == $product->unit_dus => $product->dus_to_eceran,
+            $sellCart->unit_id == $product->unit_pak => $product->pak_to_eceran,
+            $sellCart->unit_id == $product->unit_eceran => 1,
+            default => 0,
+        };
 
-        // Deduct new quantity from inventory
-        if ($sellCart->unit_id == $product->unit_dus) {
-            $inventory->quantity -= $newQuantity * $product->dus_to_eceran;
-        } elseif ($sellCart->unit_id == $product->unit_pak) {
-            $inventory->quantity -= $newQuantity * $product->pak_to_eceran;
-        } elseif ($sellCart->unit_id == $product->unit_eceran) {
-            $inventory->quantity -= $newQuantity;
-        }
-
-        // Check if inventory is sufficient
-        if ($inventory->quantity < 0) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Stok tidak mencukupi',
-            ], 400);
-        }
-
-        $inventory->save();
+        // Stock may go below zero on purpose, as on the sales page.
+        $inventory->increment('quantity', ($oldQuantity - $newQuantity) * $eceranPerUnit);
 
         // Update cart quantity
         $sellCart->quantity = $newQuantity;

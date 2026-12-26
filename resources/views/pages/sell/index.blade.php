@@ -125,7 +125,6 @@
 @endsection
 
 @push('addon-script')
-<script src="assets/plugins/custom/datatables/datatables.bundle.js"></script>
 
 <script>
     "use strict";
@@ -143,6 +142,7 @@
 
                 // Init datatable --- more info on datatables: https://datatables.net/manual/
                 datatable = $(table).DataTable({
+                    columnDefs: [{ targets: '_all', render: data => data }], // already escaped by the server
                     processing: true,
                     serverSide: true,
                     info: false,
@@ -341,6 +341,7 @@
 
                                         // Initialize the temp table with DataTables
                                         var tempDT = tempTable.DataTable({
+                                            columnDefs: [{ targets: '_all', render: data => data }], // already escaped by the server
                                             data: response,
                                             columns: [
                                                 { data: "order_number" },

@@ -238,8 +238,7 @@ class PurchaseReturController extends Controller
 
             // Update inventory (stok keluar)
             if ($inventory) {
-                $inventory->quantity -= $returnQuantityInEceran;
-                $inventory->update();
+                $inventory->decrement('quantity', $returnQuantityInEceran);
             }
 
             // Update detail pembelian secara proporsional (jika ada beberapa unit)
@@ -288,8 +287,7 @@ class PurchaseReturController extends Controller
 
                 // Update inventory (stok keluar)
                 if ($inventory) {
-                    $inventory->quantity -= $returnQuantityInEceran;
-                    $inventory->update();
+                    $inventory->decrement('quantity', $returnQuantityInEceran);
                 }
 
                 // Update detail pembelian secara proporsional (jika ada beberapa unit)
@@ -432,8 +430,7 @@ class PurchaseReturController extends Controller
                     ->first();
 
                 if ($inventory) {
-                    $inventory->quantity += $returnQuantityInEceran;
-                    $inventory->update();
+                    $inventory->increment('quantity', $returnQuantityInEceran);
                 }
 
                 // Update purchase details - RESTORE original purchase quantities

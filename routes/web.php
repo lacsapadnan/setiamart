@@ -69,6 +69,7 @@ Route::group(['middleware' => ['auth', AuthorizeRoute::class]], function () {
     Route::resource('cabang', WarehouseController::class)->except(['show', 'create']);
     Route::resource('produk', ProductController::class)->except(['show', 'create']);
     Route::resource('inventori', InventoryController::class);
+    Route::get('stok-rendah', [InventoryController::class, 'lowStockPage'])->name('stok-rendah');
     Route::resource('penjualan', SellController::class);
     Route::resource('pembelian', PurchaseController::class);
     Route::resource('pembelian-draft', PurchaseDraftController::class);

@@ -147,8 +147,6 @@
 @endsection
 
 @push('addon-script')
-<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-<script src="{{ URL::asset('assets/plugins/custom/datatables/datatables.bundle.js') }}"></script>
 
 {{-- Datatables --}}
 <script>
@@ -211,13 +209,13 @@
                                 if (response && response.available_units) {
                                     var unitDropdown = '';
                                     if (response.available_units.eceran && response.available_units.eceran.quantity > 0) {
-                                        unitDropdown += `<option value="${response.available_units.eceran.unit_id}">${response.available_units.eceran.unit_name}</option>`;
+                                        unitDropdown += `<option value="${response.available_units.eceran.unit_id}">${escapeHtml(response.available_units.eceran.unit_name)}</option>`;
                                     }
                                     if (response.available_units.pak && response.available_units.pak.quantity > 0) {
-                                        unitDropdown += `<option value="${response.available_units.pak.unit_id}">${response.available_units.pak.unit_name}</option>`;
+                                        unitDropdown += `<option value="${response.available_units.pak.unit_id}">${escapeHtml(response.available_units.pak.unit_name)}</option>`;
                                     }
                                     if (response.available_units.dus && response.available_units.dus.quantity > 0) {
-                                        unitDropdown += `<option value="${response.available_units.dus.unit_id}">${response.available_units.dus.unit_name}</option>`;
+                                        unitDropdown += `<option value="${response.available_units.dus.unit_id}">${escapeHtml(response.available_units.dus.unit_name)}</option>`;
                                     }
                                     $(`.unit-dropdown-container[data-product-id="${productId}"]`).html(`<select class="form-select unit-selector">${unitDropdown}</select>`);
                                     var selectedUnitId = response.available_units.eceran ? response.available_units.eceran.unit_id : (response.available_units.pak ? response.available_units.pak.unit_id : response.available_units.dus.unit_id);

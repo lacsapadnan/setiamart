@@ -125,7 +125,7 @@ class SettlementController extends Controller
                     ], 422);
                 }
 
-                Settlement::create([
+                $settlement = Settlement::create([
                     'mutation_id' => $mutationId,
                     'cashier_id' => $mutation->output_cashier,
                     'total_received' => $totalReceived,
@@ -137,7 +137,8 @@ class SettlementController extends Controller
                     warehouseId: (int) $mutation->from_warehouse,
                     description: 'Settlement - ' . $mutation->from_treasury,
                     totalReceived: $totalReceived,
-                    outputCashier: (int) $mutation->output_cashier
+                    outputCashier: (int) $mutation->output_cashier,
+                    settlementId: $settlement->id
                 );
             }
 
@@ -158,7 +159,7 @@ class SettlementController extends Controller
 
         try {
             // Find the mutation record with proper error handling
-            $mutation = TreasuryMutation::find($request->mutation_id);
+            $mutation = TreasuryMutation::lockForUpdate()->find($request->mutation_id);
 
             if (!$mutation) {
                 return redirect()->back()->withErrors(['error' => 'Mutasi treasury tidak ditemukan.']);
@@ -173,22 +174,18 @@ class SettlementController extends Controller
             $totalReceived = (float) $request->amount;
             $mutationAmount = (float) $mutation->amount;
 
-            // Validate that total received doesn't exceed mutation amount
-            if ($totalReceived > $mutationAmount) {
-                return redirect()->back()->withErrors(['error' => 'Total yang diterima tidak boleh melebihi jumlah mutasi.']);
-            }
-
             // Check total existing settlements for this mutation
             $existingTotalReceived = Settlement::where('mutation_id', $request->mutation_id)
                 ->sum('total_received');
 
-            // Check if new settlement would exceed mutation amount
-            // if (($existingTotalReceived + $totalReceived) > $mutationAmount) {
-            //     $remainingAmount = $mutationAmount - $existingTotalReceived;
-            //     return redirect()->back()->withErrors([
-            //         'error' => 'Total jumlah settlement akan melebihi jumlah mutasi. Sisa jumlah yang harus diselesaikan: Rp ' . number_format($remainingAmount, 0, ',', '.')
-            //     ]);
-            // }
+            // Check if new settlement would exceed what is still outstanding
+            if (($existingTotalReceived + $totalReceived) > $mutationAmount) {
+                DB::rollBack();
+                $remainingAmount = max(0, $mutationAmount - $existingTotalReceived);
+                return redirect()->back()->withErrors([
+                    'error' => 'Jumlah melebihi outstanding. Maksimal Rp ' . number_format($remainingAmount, 0, ',', '.')
+                ]);
+            }
 
             // Calculate outstanding after this settlement
             $newTotalReceived = $existingTotalReceived + $totalReceived;

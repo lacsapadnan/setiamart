@@ -135,7 +135,6 @@
 @endsection
 
 @push('addon-script')
-<script src="assets/plugins/custom/datatables/datatables.bundle.js"></script>
 <script>
     "use strict";
 
@@ -152,6 +151,7 @@
 
                 // Init datatable --- more info on datatables: https://datatables.net/manual/
                 datatable = $(table).DataTable({
+                    columnDefs: [{ targets: '_all', render: data => data }], // already escaped by the server
                     serverSide: true,     // <-- PENTING
                     processing: true,     // <-- Tambah ini untuk spinner
                     order: [],
@@ -292,9 +292,9 @@
                 htmlTable += '<tbody>';
                 data.forEach(row => {
                     htmlTable += '<tr>';
-                    htmlTable += `<td>${row.warehouse || ''}</td>`;
-                    htmlTable += `<td>${row.category || ''}</td>`;
-                    htmlTable += `<td>${row.product_name || ''}</td>`;
+                    htmlTable += `<td>${escapeHtml(row.warehouse || '')}</td>`;
+                    htmlTable += `<td>${escapeHtml(row.category || '')}</td>`;
+                    htmlTable += `<td>${escapeHtml(row.product_name || '')}</td>`;
                     htmlTable += `<td>${row.dus_to_eceran || ''}</td>`;
                     htmlTable += `<td>${row.pak_to_eceran || ''}</td>`;
                     htmlTable += `<td>${row.quantity || 0}</td>`;
@@ -386,9 +386,9 @@
                 data.forEach(function(row) {
                     htmlContent += `
                         <tr>
-                            <td>${row.warehouse}</td>
-                            <td>${row.category}</td>
-                            <td>${row.product_name}</td>
+                            <td>${escapeHtml(row.warehouse)}</td>
+                            <td>${escapeHtml(row.category)}</td>
+                            <td>${escapeHtml(row.product_name)}</td>
                             <td>${row.dus_to_eceran}</td>
                             <td>${row.pak_to_eceran}</td>
                             <td>${row.quantity}</td>

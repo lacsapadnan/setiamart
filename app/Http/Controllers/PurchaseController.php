@@ -1080,8 +1080,7 @@ class PurchaseController extends Controller
             ->first();
 
         if ($inventory) {
-            $inventory->quantity -= $baseQuantity;
-            $inventory->save();
+            $inventory->decrement('quantity', $baseQuantity);
         }
 
         // Create reversal product report with appropriate type based on context
@@ -1118,8 +1117,7 @@ class PurchaseController extends Controller
             ['quantity' => 0]
         );
 
-        $inventory->quantity += $baseQuantity;
-        $inventory->save();
+        $inventory->increment('quantity', $baseQuantity);
 
         // Create new product report
         ProductReport::create([

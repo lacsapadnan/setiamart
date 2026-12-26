@@ -159,7 +159,6 @@
 @endsection
 
 @push('addon-script')
-<script src="assets/plugins/custom/datatables/datatables.bundle.js"></script>
 <script>
     "use strict";
 
@@ -291,7 +290,7 @@
                         {
                             "data": "description",
                             "render": function(data, type, row) {
-                                return data ? data : '-';
+                                return data ? escapeHtml(data) : '-';
                             }
                         },
                         {
