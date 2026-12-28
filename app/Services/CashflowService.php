@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Cashflow;
+use App\Models\Kas;
 use Illuminate\Support\Facades\Auth;
 use InvalidArgumentException;
 
@@ -31,9 +32,10 @@ class CashflowService
         string $paymentMethod,
         float $cash = 0,
         float $transfer = 0,
-        float $change = 0
+        float $change = 0,
+        ?string $keterangan = null
     ): void {
-        $description = "Penjualan {$orderNumber} Customer {$customerName}";
+        $description = $this->withKeterangan("Penjualan {$orderNumber} Customer {$customerName}", $keterangan);
 
         $method = strtolower(trim($paymentMethod));
         $hasPaymentAmount = $cash > 0 || $transfer > 0;
@@ -60,7 +62,7 @@ class CashflowService
 
             case 'split':
                 if ($cash > 0 && $transfer > 0) {
-                    $this->handleSplitPayment($warehouseId, $orderNumber, $customerName, $cash, $transfer, $change);
+                    $this->handleSplitPayment($warehouseId, $orderNumber, $customerName, $cash, $transfer, $change, $keterangan);
                 }
                 break;
 
@@ -83,13 +85,17 @@ class CashflowService
         string $customerName,
         float $cash,
         float $transfer,
-        float $change
+        float $change,
+        ?string $keterangan
     ): void {
         $cashFinal = $cash - $change;
         $transferFormat = number_format($transfer, 0, ',', '.');
         $cashFormat = number_format($cashFinal, 0, ',', '.');
 
-        $description = "Penjualan {$orderNumber} transfer sebesar {$transferFormat} dan tunai sebesar {$cashFormat} Customer {$customerName}";
+        $description = $this->withKeterangan(
+            "Penjualan {$orderNumber} transfer sebesar {$transferFormat} dan tunai sebesar {$cashFormat} Customer {$customerName}",
+            $keterangan
+        );
 
         // Transfer out
         $this->createCashflow([
@@ -120,6 +126,14 @@ class CashflowService
             'out' => 0,
             'payment_method' => 'split payment',
         ]);
+    }
+
+    /**
+     * Append the cashier's note, cut to what cashflows.description can hold.
+     */
+    private function withKeterangan(string $description, ?string $keterangan): string
+    {
+        return blank($keterangan) ? $description : mb_substr("{$description} - {$keterangan}", 0, 255);
     }
 
     /**
@@ -344,22 +358,35 @@ class CashflowService
     /**
      * Handle kas (cash register) transactions
      */
-    public function handleKasTransaction(
-        int $warehouseId,
-        string $type,
-        string $description,
-        float $amount
-    ): void {
-        $kasFor = $type === 'Kas Masuk' ? 'Kas Masuk' : 'Kas Keluar';
-
+    public function handleKasTransaction(Kas $kas): void
+    {
         $this->createCashflow([
-            'warehouse_id' => $warehouseId,
-            'for' => $kasFor,
-            'description' => $description,
-            'in' => $type === 'Kas Masuk' ? $amount : 0,
-            'out' => $type === 'Kas Keluar' ? $amount : 0,
+            ...$this->kasCashflowData($kas),
+            'kas_id' => $kas->id,
             'payment_method' => null,
         ]);
+    }
+
+    /**
+     * Copy an edited kas to its cashflow. Returns false when the kas has no linked cashflow.
+     */
+    public function updateKasCashflow(Kas $kas): bool
+    {
+        return $kas->cashflow?->update($this->kasCashflowData($kas)) ?? false;
+    }
+
+    private function kasCashflowData(Kas $kas): array
+    {
+        $isIncome = $kas->type === 'Kas Masuk';
+
+        return [
+            'warehouse_id' => $kas->warehouse_id,
+            'for' => $isIncome ? 'Kas Masuk' : 'Kas Keluar',
+            // kas.description is nullable text, cashflows.description is a required varchar(255).
+            'description' => mb_substr((string) $kas->description, 0, 255),
+            'in' => $isIncome ? (float) $kas->amount : 0,
+            'out' => $isIncome ? 0 : (float) $kas->amount,
+        ];
     }
 
     /**
@@ -389,12 +416,14 @@ class CashflowService
         int $warehouseId,
         string $description,
         float $totalReceived,
-        int $outputCashier
+        int $outputCashier,
+        int $settlementId
     ): void {
         $this->createCashflow([
             'user_id' => $outputCashier,
             'warehouse_id' => $warehouseId,
             'for' => 'Settlement',
+            'settlement_id' => $settlementId,
             'description' => $description,
             'out' => 0,
             'in' => $totalReceived,
@@ -461,7 +490,8 @@ class CashflowService
      */
     public function deleteSaleCashflows(string $orderNumber): int
     {
-        return Cashflow::where('description', 'like', "%{$orderNumber}%")
+        // Anchored: a cashier's note on another sale may mention this order number.
+        return Cashflow::where('description', 'like', "Penjualan {$orderNumber} %")
             ->where('for', 'Penjualan')
             ->delete();
     }

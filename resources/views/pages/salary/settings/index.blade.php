@@ -67,7 +67,6 @@
 @endpush
 
 @push('addon-script')
-<script src="{{ asset('assets/plugins/custom/datatables/datatables.bundle.js') }}"></script>
 <script>
     "use strict";
 
@@ -80,6 +79,7 @@
         // Private functions
         var initDatatable = function () {
             datatable = $(table).DataTable({
+                columnDefs: [{ targets: '_all', render: data => data }], // already escaped by the server
                 "processing": true,
                 "serverSide": true,
                 "ordering": false,

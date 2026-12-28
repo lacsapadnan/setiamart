@@ -20,10 +20,10 @@ use App\Services\SellCreditService;
 use App\Services\SellQueryService;
 use App\Services\SellService;
 use Barryvdh\DomPDF\Facade\Pdf;
-use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Response;
+use Illuminate\Support\Facades\RateLimiter;
 use Maatwebsite\Excel\Facades\Excel;
 use Mike42\Escpos\EscposImage;
 use Mike42\Escpos\PrintConnectors\FilePrintConnector;
@@ -85,35 +85,8 @@ class SellController extends Controller
             ->where('isShow', true)
             ->get();
         $customers = Customer::all();
-        $today = date('Ymd');
-        $year = substr($today, 2, 2);
-        $today = substr($today, 2);
-        $warehouseId = auth()->user()->warehouse_id;
-        $userId = auth()->id();
-
-        $lastOrder = Sell::where('cashier_id', $userId)
-            ->where('warehouse_id', $warehouseId)
-            ->whereDate('created_at', Carbon::today())
-            ->orderBy('created_at', 'desc')
-            ->first();
-        if ($lastOrder) {
-            // Extract the numerical part of the order number and increment it
-            $lastOrderNumberPart = explode('-', $lastOrder->order_number);
-            $lastOrderNumber = intval(end($lastOrderNumberPart));
-            $newOrderNumber = $lastOrderNumber + 1;
-        } else {
-            // Reset the order number to 1
-            $newOrderNumber = 1;
-        }
-
-        // Format the new order number with leading zeros
-        $formattedOrderNumber = str_pad($newOrderNumber, 4, '0', STR_PAD_LEFT);
-
-        // Generate the order number string with warehouseId in the middle
-        $orderNumber = 'PJ-'.$today.'-'.$warehouseId.auth()->id().'-'.$formattedOrderNumber;
-        $cart = SellCart::with('product', 'unit')->orderBy('id', 'desc')
-            ->where('cashier_id', auth()->id())
-            ->get();
+        $orderNumber = Sell::generateOrderNumber(auth()->user()->warehouse_id, auth()->id());
+        $cart = $this->currentCart();
         $subtotal = 0;
         foreach ($cart as $c) {
             $subtotal += ($c->price * $c->quantity) - $c->diskon;
@@ -128,6 +101,8 @@ class SellController extends Controller
      */
     public function store(Request $request)
     {
+        $request->validate(['keterangan' => 'nullable|string|max:100']);
+
         $result = $this->sellService->store($request->all());
 
         if (! $result['ok']) {
@@ -239,15 +214,23 @@ class SellController extends Controller
 
     public function validateMasterPassword(Request $request)
     {
+        // Counted per signed-in user, so one cashier's wrong guesses do not lock out the others.
+        $throttleKey = 'master-password:'.auth()->id();
+        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+            $minutes = (int) ceil(RateLimiter::availableIn($throttleKey) / 60);
+
+            return response()->json([
+                'status' => 'failed',
+                'message' => "Terlalu banyak percobaan password. Coba lagi dalam {$minutes} menit.",
+            ], 429);
+        }
+
         $user = User::role('master')
             ->where('id', $request->user_id)
             ->first();
 
-        if (! $user) {
-            return response()->json(['status' => 'failed']);
-        }
-
-        if (password_verify($request->password, $user->password)) {
+        if ($user && password_verify((string) $request->password, $user->password)) {
+            RateLimiter::clear($throttleKey);
             session([
                 'piutang_authorization' => now()->timestamp,
                 'piutang_authorized_by' => $user->id,
@@ -255,6 +238,8 @@ class SellController extends Controller
 
             return response()->json(['status' => 'success']);
         }
+
+        RateLimiter::hit($throttleKey, 15 * 60);
 
         return response()->json(['status' => 'failed']);
     }
@@ -353,7 +338,17 @@ class SellController extends Controller
             return response()->json(['error' => $result['error']], $result['status']);
         }
 
-        return response()->json(['success' => 'Items added to cart successfully.'], 200);
+        return response()->json([
+            'success' => 'Items added to cart successfully.',
+            'cart' => $this->cartService->cartPayload($this->currentCart(), 'penjualan.destroyCart'),
+        ], 200);
+    }
+
+    private function currentCart()
+    {
+        return SellCart::with('product', 'unit')->orderBy('id', 'desc')
+            ->where('cashier_id', auth()->id())
+            ->get();
     }
 
     public function destroyCart(Request $request, $id)
@@ -375,6 +370,7 @@ class SellController extends Controller
             return response()->json([
                 'status' => 'success',
                 'message' => 'Item berhasil dihapus dari keranjang',
+                'cart' => $this->cartService->cartPayload($this->currentCart(), 'penjualan.destroyCart'),
             ]);
         }
 
@@ -389,6 +385,7 @@ class SellController extends Controller
             'success' => true,
             'message' => 'Quantity updated successfully',
             'data' => $result['data'],
+            'cart' => $this->cartService->cartPayload($this->currentCart(), 'penjualan.destroyCart'),
         ]);
     }
 

@@ -106,7 +106,7 @@
                     </div>
                     <div class="mb-4">
                         <label class="form-label" for="name">Jumlah</label>
-                        <input name="amount" type="number" class="form-control" placeholder="Masukan jumlah" />
+                        <input name="amount" type="text" inputmode="numeric" data-rupiah class="form-control" placeholder="Masukan jumlah" />
                     </div>
                     <div class="mb-4">
                         <label class="form-label" for="name">Deskripsi</label>

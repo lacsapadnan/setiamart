@@ -365,6 +365,7 @@ class SellReturRefactorTest extends TestCase
         $user = User::factory()->create([
             'warehouse_id' => $warehouse->id,
         ]);
+        $this->allow($user, 'baca retur', 'simpan retur', 'hapus retur');
         $user->assignRole('kasir');
 
         $customer = Customer::create([

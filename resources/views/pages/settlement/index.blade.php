@@ -29,6 +29,12 @@
                     class="form-control form-control-solid w-250px ps-14" placeholder="Cari data mutasi">
             </div>
             <!--end::Search-->
+            <div class="my-1 d-flex align-items-center position-relative">
+                <input type="date" id="fromDateFilter" class="form-control form-control-solid ms-2"
+                    aria-label="Dari tanggal">
+                <span class="mx-2">s/d</span>
+                <input type="date" id="toDateFilter" class="form-control form-control-solid" aria-label="Sampai tanggal">
+            </div>
         </div>
         <div class="gap-5 card-toolbar flex-row-fluid justify-content-end">
             <button id="submitBtn" class="btn btn-success">Simpan</button>
@@ -87,6 +93,7 @@
                             <th>Kas Pengirim</th>
                             <th>Total</th>
                             <th>Kasir Penerima</th>
+                            <th>Keterangan</th>
                             <th>Total Telah Diterima</th>
                             <th>Outstanding</th>
                             <th></th>
@@ -103,7 +110,6 @@
 @endsection
 
 @push('addon-script')
-<script src="{{ URL::asset('assets/plugins/custom/datatables/datatables.bundle.js') }}"></script>
 <script>
     "use strict";
 
@@ -127,6 +133,10 @@
                     "ajax": {
                         url: '{{ route('settlement.serverside') }}',
                         type: 'POST',
+                        data: function(d) {
+                            d.from_date = $('#fromDateFilter').val();
+                            d.to_date = $('#toDateFilter').val();
+                        },
                         headers: {
                             'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
                         },
@@ -177,19 +187,23 @@
                             data: "output_cashier"
                         },
                         {
+                            data: "description",
+                            defaultContent: '-',
+                            render: $.fn.dataTable.render.text()
+                        },
+                        {
                             data: "total_received", // Make sure this matches the property name in your data source
                             render: function(data, type, row) {
-                                var totalReceivedValue = data || 0;
-                                var formattedTotalReceived = totalReceivedValue !== 0 ?
-                                    new Intl.NumberFormat('id-ID', {
-                                        style: 'currency',
-                                        currency: 'IDR'
-                                    }).format(totalReceivedValue).replace(",00", "") :
-                                    totalReceivedValue;
+                                // Input is the amount received now; the amount already received is shown below it
+                                var received = new Intl.NumberFormat('id-ID', {
+                                    style: 'currency',
+                                    currency: 'IDR'
+                                }).format(data || 0).replace(",00", "");
 
                                 return `
-                                    <input type="number" name="total_received" class="form-control" value="${formattedTotalReceived}">
+                                    <input type="text" inputmode="numeric" data-rupiah name="total_received" class="form-control min-w-200px" placeholder="Jumlah diterima">
                                     <input type="hidden" name="mutation_id" value="${row.id}">
+                                    <div class="text-muted fs-7 mt-1">Sudah diterima: ${received}</div>
                                 `;
                             }
                         },
@@ -220,7 +234,7 @@
                         }
                     ],
                     columnDefs: [{
-                        target: [5, 9],
+                        target: [5, 10],
                         className: 'min-w-100px'
                     }],
                     select: {
@@ -229,7 +243,11 @@
                         className: 'row-selected'
                     },
                 });
-                                $(document).on('click', '#submitBtn', function() {
+                $('#fromDateFilter, #toDateFilter').on('change', function() {
+                    datatable.draw();
+                });
+
+                $(document).on('click', '#submitBtn', function() {
                     var inputRequests = [];
 
                     // Get checked rows from current DataTable data
@@ -243,7 +261,7 @@
 
                             // Clean the value - remove currency formatting
                             if (typeof totalReceived === 'string') {
-                                totalReceived = totalReceived.replace(/[^0-9.]/g, '');
+                                totalReceived = totalReceived.replace(/\D/g, '');
                             }
 
                             // Validate that we have required data
@@ -259,7 +277,7 @@
                     });
 
                     if (inputRequests.length === 0) {
-                        alert('Please select at least one row and enter an amount greater than 0.');
+                        toastr.warning('Centang minimal satu baris dan isi jumlah lebih dari 0.');
                         return;
                     }
 
@@ -276,12 +294,12 @@
                             'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
                         },
                         success: function(response) {
-                            alert('Settlements created successfully!');
+                            toastr.success('Settlement berhasil dibuat');
                             datatable.draw(false); // Reload table data without resetting pagination
                         },
                         error: function(xhr, status, error) {
                             console.error('Error:', xhr.responseText);
-                            var errorMessage = 'An error occurred while processing the request.';
+                            var errorMessage = 'Terjadi kesalahan saat memproses settlement. Silakan coba lagi.';
 
                             try {
                                 var errorResponse = JSON.parse(xhr.responseText);
@@ -290,7 +308,7 @@
                                 // Use default message
                             }
 
-                            alert('Error: ' + errorMessage);
+                            toastr.error(errorMessage, '', { escapeHtml: true });
                         }
                     });
                 });
@@ -368,6 +386,24 @@
         });
 </script>
 <script>
+    // Show thousand separators while typing (20650000 becomes 20.650.000) and keep the cursor in place
+    $(document).on('input', '[data-rupiah]', function() {
+        const digitsAfterCursor = this.value.slice(this.selectionStart).replace(/\D/g, '').length;
+        const digits = this.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+        this.value = digits.replace(/\B(?=(\d{3})+$)/g, '.');
+
+        let position = this.value.length;
+        for (let left = digitsAfterCursor; left > 0 && position > 0; position--) {
+            if (this.value[position - 1] !== '.') left--;
+        }
+        this.setSelectionRange(position, position);
+    });
+
+    // The server expects plain digits
+    $('#kt_modal_1 form').on('submit', function() {
+        $(this).find('[data-rupiah]').val((i, value) => value.replace(/\D/g, ''));
+    });
+
     $(document).on('click', '.btn-open-modal', function() {
             var amount = $(this).data('amount');
             var outstanding = $(this).data('outstanding');

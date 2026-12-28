@@ -154,8 +154,6 @@
 @endsection
 
 @push('addon-script')
-<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-<script src="{{ URL::asset('assets/plugins/custom/datatables/datatables.bundle.js') }}"></script>
 
 {{-- Datatables --}}
 <script>
@@ -196,15 +194,15 @@
                 var options = '';
                 if (availableUnits.eceran && availableUnits.eceran.quantity > 0) {
                     var selected = selectedUnitId == availableUnits.eceran.unit_id ? 'selected' : '';
-                    options += `<option value="${availableUnits.eceran.unit_id}" ${selected}>${availableUnits.eceran.unit_name}</option>`;
+                    options += `<option value="${availableUnits.eceran.unit_id}" ${selected}>${escapeHtml(availableUnits.eceran.unit_name)}</option>`;
                 }
                 if (availableUnits.pak && availableUnits.pak.quantity > 0) {
                     var selected = selectedUnitId == availableUnits.pak.unit_id ? 'selected' : '';
-                    options += `<option value="${availableUnits.pak.unit_id}" ${selected}>${availableUnits.pak.unit_name}</option>`;
+                    options += `<option value="${availableUnits.pak.unit_id}" ${selected}>${escapeHtml(availableUnits.pak.unit_name)}</option>`;
                 }
                 if (availableUnits.dus && availableUnits.dus.quantity > 0) {
                     var selected = selectedUnitId == availableUnits.dus.unit_id ? 'selected' : '';
-                    options += `<option value="${availableUnits.dus.unit_id}" ${selected}>${availableUnits.dus.unit_name}</option>`;
+                    options += `<option value="${availableUnits.dus.unit_id}" ${selected}>${escapeHtml(availableUnits.dus.unit_name)}</option>`;
                 }
                 return `<select class="form-select unit-selector">${options}</select>`;
             };

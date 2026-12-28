@@ -8,20 +8,33 @@ use Illuminate\Database\Eloquent\Model;
 class PurchaseCart extends Model
 {
     use HasFactory;
+
     protected $fillable = [
         'user_id',
         'product_id',
+        'goods_receipt_detail_id',
         'unit_id',
         'quantity',
         'discount_fix',
         'discount_percent',
         'price_unit',
-        'total_price'
+        'gross_price_unit',
+        'discounts',
+        'total_price',
+    ];
+
+    protected $casts = [
+        'discounts' => 'array',
     ];
 
     public function product()
     {
         return $this->belongsTo(Product::class);
+    }
+
+    public function goodsReceiptDetail()
+    {
+        return $this->belongsTo(GoodsReceiptDetail::class);
     }
 
     public function unit()

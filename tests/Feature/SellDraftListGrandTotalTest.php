@@ -106,6 +106,7 @@ class SellDraftListGrandTotalTest extends TestCase
         $user = User::factory()->create([
             'warehouse_id' => $warehouse->id,
         ]);
+        $this->allow($user, 'baca draft');
 
         $unit = Unit::create([
             'name' => 'Unit Test',

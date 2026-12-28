@@ -36,6 +36,11 @@ class Settlement extends Model
         return $this->belongsTo(User::class, 'cashier_id');
     }
 
+    public function cashflow()
+    {
+        return $this->hasOne(Cashflow::class);
+    }
+
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()

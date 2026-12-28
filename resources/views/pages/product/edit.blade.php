@@ -44,6 +44,12 @@
                     </div>
                     <div class="form-text">Aktifkan untuk menampilkan produk di form penjualan dan pembelian</div>
                 </div>
+                <div class="col-md-3">
+                    <label class="form-label" for="min_stock">Batas Stok Rendah (eceran)</label>
+                    <input name="min_stock" id="min_stock" type="number" min="0" step="1" class="form-control"
+                        placeholder="Kosong = tanpa notif" value="{{ old('min_stock', $product->min_stock) }}" />
+                    <div class="form-text">Notif muncul bila stok cabang sama dengan atau di bawah batas ini</div>
+                </div>
             </div>
             <div class="row">
                 <div class="col-md-4">

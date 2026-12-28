@@ -177,9 +177,6 @@
 @endsection
 
 @push('addon-script')
-<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-<script src="{{ URL::asset('assets/plugins/global/plugins.bundle.js') }}"></script>
-<script src="{{ URL::asset('assets/plugins/custom/datatables/datatables.bundle.js') }}"></script>
 
 {{-- calculated form --}}
 <script>
@@ -268,7 +265,7 @@
                             if (data == null) {
                                 return "Tidak ada barcode";
                             } else {
-                                return data;
+                                return escapeHtml(data);
                             }
                         }
                     },
@@ -278,7 +275,7 @@
                             if (data == null) {
                                 return "Tidak ada barcode";
                             } else {
-                                return data;
+                                return escapeHtml(data);
                             }
                         }
                     },

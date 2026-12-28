@@ -89,7 +89,7 @@
                             <th>Tgl Settlement</th>
                             <th>Kasir Penerima</th>
                             <th>Total Diterima</th>
-                            <th>Deskripsi</th>
+                            <th>Keterangan</th>
                             <th>Kas</th>
                             <th>Aksi</th>
                         </tr>
@@ -104,7 +104,6 @@
 @endsection
 
 @push('addon-script')
-<script src="{{ URL::asset('assets/plugins/custom/datatables/datatables.bundle.js') }}"></script>
 <script>
     "use strict";
 
@@ -148,7 +147,7 @@
                         {
                             data: "cashier",
                             render: function(data, type, row) {
-                                return data.name;
+                                return escapeHtml(data.name);
                             }
                         },
                         {
@@ -163,7 +162,10 @@
                             }
                         },
                         {
-                            data: "mutation.description"
+                            data: function(row) {
+                                return row.cashflow?.description || row.mutation?.description || '-';
+                            },
+                            render: $.fn.dataTable.render.text()
                         },
                         {
                             data: "to_treasury"

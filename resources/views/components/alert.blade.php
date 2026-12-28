@@ -14,6 +14,22 @@
 </script>
 @endif
 
+@if (session()->has('warning'))
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        Swal.fire({
+            text: "{{ session()->get('warning') }}",
+            icon: "warning",
+            buttonsStyling: false,
+            confirmButtonText: "Ok, mengerti!",
+            customClass: {
+                confirmButton: "btn btn-warning"
+            }
+        });
+    });
+</script>
+@endif
+
 @if (session()->has('error'))
 <script>
     document.addEventListener('DOMContentLoaded', function() {

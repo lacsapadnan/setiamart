@@ -368,7 +368,6 @@
 @endsection
 
 @push('addon-script')
-<script src="{{ URL::asset('assets/plugins/custom/datatables/datatables.bundle.js') }}"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 
 <script>
@@ -742,7 +741,7 @@
             data.operating_expenses.expenses_by_category.forEach(expense => {
                 expensesHtml += `
                     <div class="financial-item">
-                        <span>${expense.category}</span>
+                        <span>${escapeHtml(expense.category)}</span>
                         <span class="currency">${formatCurrency(expense.total_amount)}</span>
                     </div>
                 `;

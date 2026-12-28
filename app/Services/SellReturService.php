@@ -296,8 +296,7 @@ class SellReturService
                         ->first();
 
                     if ($inventory) {
-                        $inventory->quantity -= $returnQuantityInEceran;
-                        $inventory->save();
+                        $inventory->decrement('quantity', $returnQuantityInEceran);
                     }
 
                     // Delete the product report entry for this return
@@ -344,8 +343,7 @@ class SellReturService
                         ->first();
 
                     if ($inventory) {
-                        $inventory->quantity -= $returnQuantityInEceran;
-                        $inventory->save();
+                        $inventory->decrement('quantity', $returnQuantityInEceran);
                     }
 
                     // Delete the product report entry for this return
@@ -473,7 +471,6 @@ class SellReturService
 
         // Convert returned quantity to eceran and add to inventory
         $quantityInEceran = $this->unitConverter->convertToEceran($qty, $unitId, $product);
-        $inventory->quantity += $quantityInEceran;
-        $inventory->update();
+        $inventory->increment('quantity', $quantityInEceran);
     }
 }

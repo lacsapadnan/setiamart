@@ -61,7 +61,6 @@
 @endsection
 
 @push('addon-script')
-<script src="{{ URL::asset('assets/plugins/custom/datatables/datatables.bundle.js') }}"></script>
 <script>
     $(document).ready(function() {
         // Initialize DataTable
@@ -209,8 +208,8 @@
 
                     data.forEach(function(item) {
                         var row = '<tr>';
-                        row += '<td>' + item.product.name + '</td>';
-                        row += '<td>' + item.unit.name + '</td>';
+                        row += '<td>' + escapeHtml(item.product.name) + '</td>';
+                        row += '<td>' + escapeHtml(item.unit.name) + '</td>';
                         row += '<td>' + item.quantity + '</td>';
                         row += '</tr>';
                         tbody.append(row);

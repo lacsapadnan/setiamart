@@ -93,7 +93,6 @@
 @endsection
 
 @push('addon-script')
-<script src="assets/plugins/custom/datatables/datatables.bundle.js"></script>
 <script>
     "use strict";
 
@@ -147,7 +146,7 @@
                                     return `<span class="badge badge-light-danger">Tidak ada akses</span>`;
                                 } else {
                                     var badges = data.map(permission =>
-                                        `<span class="badge badge-primary">${permission.name}</span>`
+                                        `<span class="badge badge-primary">${escapeHtml(permission.name)}</span>`
                                         );
                                     return badges.join(' ');
                                 }

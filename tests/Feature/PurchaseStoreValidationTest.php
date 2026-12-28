@@ -13,6 +13,7 @@ class PurchaseStoreValidationTest extends TestCase
     public function test_store_rejects_missing_supplier_id(): void
     {
         $user = User::factory()->create();
+        $this->allow($user, 'simpan pembelian');
 
         $response = $this->actingAs($user)->from(route('pembelian.create'))->post(route('pembelian.store'), [
             'order_number' => 'PL-TEST-0001',
@@ -28,6 +29,7 @@ class PurchaseStoreValidationTest extends TestCase
     public function test_store_rejects_blank_supplier_id(): void
     {
         $user = User::factory()->create();
+        $this->allow($user, 'simpan pembelian');
 
         $response = $this->actingAs($user)->from(route('pembelian.create'))->post(route('pembelian.store'), [
             'supplier_id' => '',

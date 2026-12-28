@@ -99,7 +99,6 @@
 @endsection
 
 @push('addon-script')
-<script src="assets/plugins/custom/datatables/datatables.bundle.js"></script>
 <script>
     "use strict";
 
@@ -135,7 +134,7 @@
                         {
                             data: "from_warehouse",
                             render: function(data, type, row) {
-                                return data.name;
+                                return escapeHtml(data.name);
                             }
                         },
                         {
@@ -144,7 +143,7 @@
                         {
                             data: 'output_cashier',
                             render: function(data, type, row) {
-                                return data.name;
+                                return escapeHtml(data.name);
                             }
                         },
                         {
@@ -160,7 +159,7 @@
                                 if (data == null) {
                                     return "Tidak ada deskripsi";
                                 } else {
-                                    return data;
+                                    return escapeHtml(data);
                                 }
                             }
                         },

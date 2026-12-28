@@ -172,7 +172,6 @@
 @endsection
 
 @push('addon-script')
-<script src="{{ URL::asset('assets/plugins/custom/datatables/datatables.bundle.js') }}"></script>
 
 <script>
     "use strict";
@@ -261,8 +260,8 @@
                     render: function(data) {
                         if (data && data.name) {
                             return `<div>
-                                <strong>${data.name}</strong><br>
-                                <small class="text-muted">${data.user ? data.user.email : 'No user'}</small>
+                                <strong>${escapeHtml(data.name)}</strong><br>
+                                <small class="text-muted">${escapeHtml(data.user ? data.user.email : 'No user')}</small>
                             </div>`;
                         }
                         return 'N/A';
@@ -271,7 +270,7 @@
                 {
                     data: 'warehouse',
                     render: function(data) {
-                        return data ? data.name : 'N/A';
+                        return data ? escapeHtml(data.name) : 'N/A';
                     }
                 },
                 {

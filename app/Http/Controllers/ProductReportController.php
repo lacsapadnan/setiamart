@@ -8,7 +8,7 @@ use App\Models\User;
 use App\Models\Warehouse;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
+use Yajra\DataTables\Facades\DataTables;
 
 class ProductReportController extends Controller
 {
@@ -32,50 +32,59 @@ class ProductReportController extends Controller
         $for = $request->input('for');
         $product = $request->input('product');
 
-        $query = ProductReport::with(['user:id,name', 'supplier:id,name', 'customer:id,name', 'product:id,name'])
-            ->select('id', 'product_id', 'unit_type', 'user_id', 'type', 'for', 'description', 'supplier_id', 'customer_id', DB::raw('SUM(qty) as total_qty'), DB::raw('SUM(price * qty) as total_value'), 'price')
-            ->whereDate('created_at', '>=', $fromDate)
-            ->whereDate('created_at', '<=', $toDate)
-            ->groupBy('id', 'product_id', 'unit_type', 'user_id', 'supplier_id', 'customer_id', 'type', 'description', 'price');
+        // Kolom dikualifikasi karena sorting kolom relasi menambahkan join.
+        // whereBetween (bukan whereDate) supaya index created_at bisa dipakai.
+        $query = ProductReport::with(['user:id,name', 'supplier:id,name', 'customer:id,name', 'product:id,name', 'warehouse:id,name'])
+            ->whereBetween('product_reports.created_at', [
+                Carbon::parse($fromDate)->startOfDay(),
+                Carbon::parse($toDate)->endOfDay(),
+            ]);
 
         if ($role[0] !== 'master') {
-            $query->where('user_id', auth()->user()->id)
-                ->where('warehouse_id', auth()->user()->warehouse_id);
+            $query->where('product_reports.user_id', auth()->user()->id)
+                ->where('product_reports.warehouse_id', auth()->user()->warehouse_id);
         } else {
             if ($warehouse = $request->input('warehouse')) {
-                $query->where('warehouse_id', $warehouse);
+                $query->where('product_reports.warehouse_id', $warehouse);
             }
         }
 
         if ($user_id) {
-            $query->where('user_id', $user_id);
+            $query->where('product_reports.user_id', $user_id);
         }
 
         if ($for) {
-            $query->where('for', $for);
+            $query->where('product_reports.for', $for);
         }
 
         if ($product) {
-            $query->where('product_id', $product);
+            $query->where('product_reports.product_id', $product);
         }
 
-        $report = $query->get();
+        $totals = (clone $query)->toBase()->selectRaw("
+            COALESCE(SUM(price * qty), 0) as nilai,
+            COALESCE(SUM(CASE WHEN unit_type = 'DUS' THEN qty END), 0) as dus,
+            COALESCE(SUM(CASE WHEN unit_type = 'PAK' THEN qty END), 0) as pak,
+            COALESCE(SUM(CASE WHEN unit_type = 'ECERAN' THEN qty END), 0) as eceran
+        ")->first();
 
-        // Calculate totals
-        $totalNilai = $report->sum('total_value');
-        $totalDus = $report->where('unit_type', 'DUS')->sum('total_qty');
-        $totalPak = $report->where('unit_type', 'PAK')->sum('total_qty');
-        $totalEceran = $report->where('unit_type', 'ECERAN')->sum('total_qty');
+        $query->select('product_reports.*')
+            ->selectRaw('product_reports.qty as total_qty, product_reports.price * product_reports.qty as total_value');
 
-        $response = [
-            'report' => $report,
-            'totalNilai' => $totalNilai,
-            'totalDus' => $totalDus,
-            'totalPak' => $totalPak,
-            'totalEceran' => $totalEceran,
-        ];
+        if (! $request->input('order')) {
+            $query->orderBy('product_reports.created_at')->orderBy('product_reports.id');
+        }
 
-        return response()->json($response);
+        // Server-side paging: hanya satu halaman yang dimuat ke memori, berapa pun rentang tanggalnya.
+        return DataTables::of($query)
+            ->orderColumn('total_value', 'product_reports.price * product_reports.qty $1')
+            ->with([
+                'totalNilai' => (float) $totals->nilai,
+                'totalDus' => (float) $totals->dus,
+                'totalPak' => (float) $totals->pak,
+                'totalEceran' => (float) $totals->eceran,
+            ])
+            ->make(true);
     }
 
     /**

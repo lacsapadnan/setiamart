@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Cashflow;
 use App\Models\Settlement;
 use App\Models\TreasuryMutation;
 use App\Models\User;
@@ -35,7 +34,7 @@ class SettlementController extends Controller
 
     public function data()
     {
-        $settlements = Settlement::with('mutation', 'cashier')->orderBy('id', 'desc')->get();
+        $settlements = Settlement::with('mutation', 'cashier', 'cashflow:id,settlement_id,description')->orderBy('id', 'desc')->get();
         return response()->json($settlements);
     }
 
@@ -67,6 +66,7 @@ class SettlementController extends Controller
                     'from_warehouse' => $mutation->fromWarehouse->name,
                     'output_cashier' => $mutation->outputCashier->name,
                     'from_treasury' => $mutation->from_treasury,
+                    'description' => $mutation->description,
                     'amount' => (float)$mutation->amount,
                     'total_received' => (float)$totalReceived,
                     'outstanding' => (float)$outstanding,
@@ -98,48 +98,50 @@ class SettlementController extends Controller
                 return response()->json(['error' => 'No requests to process'], 400);
             }
 
-            $settlements = [];
-
             foreach ($inputRequests as $inputRequest) {
                 if (!isset($inputRequest['mutation_id']) || !isset($inputRequest['total_received'])) {
+                    DB::rollBack();
                     return response()->json(['error' => 'Invalid input format'], 400);
                 }
 
                 $mutationId = $inputRequest['mutation_id'];
-                $mutation = TreasuryMutation::find($mutationId);
+                $mutation = TreasuryMutation::lockForUpdate()->find($mutationId);
 
                 if (!$mutation) {
+                    DB::rollBack();
                     return response()->json(['error' => 'Mutation not found for mutation_id ' . $mutationId], 404);
                 }
 
-                // Clean and convert total_received to proper numeric format
-                $totalReceived = $inputRequest['total_received'];
+                // Amount received in this payment (not cumulative), same as actionStore
+                $totalReceived = (float) $inputRequest['total_received'];
+                $mutationAmount = (float) $mutation->amount;
+                $existingTotalReceived = (float) Settlement::where('mutation_id', $mutationId)->sum('total_received');
+                $remaining = $mutationAmount - $existingTotalReceived;
 
-                // Remove currency formatting if present (Rp, commas, etc.)
-                if (is_string($totalReceived)) {
-                    $totalReceived = preg_replace('/[^0-9.]/', '', $totalReceived);
+                if ($totalReceived <= 0 || $totalReceived > $remaining) {
+                    DB::rollBack();
+                    return response()->json([
+                        'error' => 'Jumlah untuk mutasi #' . $mutationId . ' harus lebih dari 0 dan maksimal Rp ' . number_format($remaining, 0, ',', '.'),
+                    ], 422);
                 }
 
-                $totalReceived = (float) $totalReceived;
-                $mutationAmount = (float) $mutation->amount;
-
-                // Calculate outstanding value
-                $outstanding = $mutationAmount - $totalReceived;
-
-                // Create a new Settlement record and add it to the $settlements array
-                $settlements[] = [
+                $settlement = Settlement::create([
                     'mutation_id' => $mutationId,
-                    'cashier_id' => auth()->id(),
+                    'cashier_id' => $mutation->output_cashier,
                     'total_received' => $totalReceived,
-                    'outstanding' => $outstanding,
-                    'to_treasury' => "Kas Bank 2", // Adjust as needed
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ];
+                    'outstanding' => $remaining - $totalReceived,
+                    'to_treasury' => $mutation->from_treasury,
+                ]);
+
+                $this->cashflowService->handleSettlement(
+                    warehouseId: (int) $mutation->from_warehouse,
+                    description: 'Settlement - ' . $mutation->from_treasury,
+                    totalReceived: $totalReceived,
+                    outputCashier: (int) $mutation->output_cashier,
+                    settlementId: $settlement->id
+                );
             }
 
-            // Insert all settlements in a single database transaction
-            Settlement::insert($settlements);
             DB::commit();
 
             return response()->json(['message' => 'Settlements created successfully'], 200);
@@ -157,7 +159,7 @@ class SettlementController extends Controller
 
         try {
             // Find the mutation record with proper error handling
-            $mutation = TreasuryMutation::find($request->mutation_id);
+            $mutation = TreasuryMutation::lockForUpdate()->find($request->mutation_id);
 
             if (!$mutation) {
                 return redirect()->back()->withErrors(['error' => 'Mutasi treasury tidak ditemukan.']);
@@ -172,22 +174,18 @@ class SettlementController extends Controller
             $totalReceived = (float) $request->amount;
             $mutationAmount = (float) $mutation->amount;
 
-            // Validate that total received doesn't exceed mutation amount
-            if ($totalReceived > $mutationAmount) {
-                return redirect()->back()->withErrors(['error' => 'Total yang diterima tidak boleh melebihi jumlah mutasi.']);
-            }
-
             // Check total existing settlements for this mutation
             $existingTotalReceived = Settlement::where('mutation_id', $request->mutation_id)
                 ->sum('total_received');
 
-            // Check if new settlement would exceed mutation amount
-            // if (($existingTotalReceived + $totalReceived) > $mutationAmount) {
-            //     $remainingAmount = $mutationAmount - $existingTotalReceived;
-            //     return redirect()->back()->withErrors([
-            //         'error' => 'Total jumlah settlement akan melebihi jumlah mutasi. Sisa jumlah yang harus diselesaikan: Rp ' . number_format($remainingAmount, 0, ',', '.')
-            //     ]);
-            // }
+            // Check if new settlement would exceed what is still outstanding
+            if (($existingTotalReceived + $totalReceived) > $mutationAmount) {
+                DB::rollBack();
+                $remainingAmount = max(0, $mutationAmount - $existingTotalReceived);
+                return redirect()->back()->withErrors([
+                    'error' => 'Jumlah melebihi outstanding. Maksimal Rp ' . number_format($remainingAmount, 0, ',', '.')
+                ]);
+            }
 
             // Calculate outstanding after this settlement
             $newTotalReceived = $existingTotalReceived + $totalReceived;
@@ -207,7 +205,8 @@ class SettlementController extends Controller
                     warehouseId: (int) $request->from_warehouse,
                     description: $request->description ?? 'Settlement - ' . $mutation->from_treasury,
                     totalReceived: $totalReceived,
-                    outputCashier: (int) $request->output_cashier
+                    outputCashier: (int) $request->output_cashier,
+                    settlementId: $settlement->id
                 );
             }
 
@@ -254,13 +253,12 @@ class SettlementController extends Controller
      */
     public function destroy(string $id)
     {
-        $settlement = Settlement::find($id);
-        $settlement->delete();
+        $settlement = Settlement::findOrFail($id);
 
-        $cashflow = Cashflow::where('for', 'Settlement')->where('user_id', $settlement->cashier_id)->where('warehouse_id', $settlement->to_treasury)->first();
-        if ($cashflow) {
-            $cashflow->delete();
-        }
+        DB::transaction(function () use ($settlement) {
+            $settlement->cashflow?->delete();
+            $settlement->delete();
+        });
 
         return redirect()->back()->with('success', 'Settlement berhasil dihapus');
     }
@@ -272,9 +270,31 @@ class SettlementController extends Controller
         $length = $request->input('length');
         $searchValue = $request->input('search.value');
 
+        // Sum of every settlement on a mutation; fully settled mutations drop off the list
+        $settledSql = '(select coalesce(sum(total_received), 0) from settlements where settlements.mutation_id = treasury_mutations.id)';
+
         // Base query
         $query = TreasuryMutation::with(['fromWarehouse', 'toWarehouse', 'inputCashier', 'outputCashier'])
+            ->select('treasury_mutations.*')
+            ->selectRaw("{$settledSql} as settled_total")
+            ->whereRaw("treasury_mutations.amount > {$settledSql}")
             ->orderBy('input_date', 'desc');
+
+        // Get total records (outstanding only, before search and date filter)
+        $totalRecords = $query->count();
+
+        $request->validate([
+            'from_date' => 'nullable|date',
+            'to_date' => 'nullable|date',
+        ]);
+
+        if ($request->filled('from_date')) {
+            $query->whereDate('input_date', '>=', $request->input('from_date'));
+        }
+
+        if ($request->filled('to_date')) {
+            $query->whereDate('input_date', '<=', $request->input('to_date'));
+        }
 
         // Apply search if provided
         if (!empty($searchValue)) {
@@ -291,8 +311,6 @@ class SettlementController extends Controller
             });
         }
 
-        // Get total records
-        $totalRecords = TreasuryMutation::count();
         $filteredRecords = $query->count();
 
         // Apply pagination
@@ -300,21 +318,8 @@ class SettlementController extends Controller
 
         // Transform data
         $data = $mutations->map(function ($mutation) {
-            $settlement = Settlement::where('mutation_id', $mutation->id)->first();
-
-            // Handle both old and new column names
-            $totalReceived = 0;
-            $outstanding = 0;
-
-            if ($settlement) {
-                $totalReceived = $settlement->total_received ?? 0;
-                $outstanding = $settlement->outstanding ?? 0;
-
-                // If outstanding is 0 or not calculated properly, recalculate
-                if ($outstanding == 0 && $totalReceived > 0) {
-                    $outstanding = (float)$mutation->amount - (float)$totalReceived;
-                }
-            }
+            $totalReceived = (float) $mutation->settled_total;
+            $outstanding = (float) $mutation->amount - $totalReceived;
 
             return [
                 'id' => $mutation->id,
@@ -322,6 +327,7 @@ class SettlementController extends Controller
                 'from_warehouse' => $mutation->fromWarehouse->name,
                 'output_cashier' => $mutation->outputCashier->name,
                 'from_treasury' => $mutation->from_treasury,
+                'description' => $mutation->description,
                 'amount' => (float)$mutation->amount,
                 'total_received' => (float)$totalReceived,
                 'outstanding' => (float)$outstanding,
