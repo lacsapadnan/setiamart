@@ -47,6 +47,30 @@ class IncomeStatementCogsTest extends TestCase
         $this->assertEqualsWithDelta(-2350, $one->json('cogs_data.total_cogs'), 0.001);
     }
 
+    public function test_sales_subtract_the_line_discount_once(): void
+    {
+        $warehouse = Warehouse::create(['name' => 'Cabang', 'address' => 'Jl. A', 'phone' => '081']);
+        $user = User::factory()->create(['warehouse_id' => $warehouse->id]);
+        $this->allow($user, 'baca laba rugi');
+        $this->allow($user, 'lihat semua laba rugi');
+
+        $unit = Unit::create(['name' => 'Pcs'])->id;
+        $product = Product::create([
+            'group' => 'Test', 'name' => 'Produk Tes', 'isShow' => true,
+            'unit_dus' => $unit, 'unit_pak' => $unit, 'unit_eceran' => $unit,
+            'dus_to_eceran' => 1, 'pak_to_eceran' => 1, 'lastest_price_eceran' => 100,
+        ]);
+
+        // 600 x 1000 - 1200, then 0.5 x 1000 - 100. A fully returned line keeps its discount but sells nothing.
+        $this->sell($user, $warehouse, $product, 'lunas', [[$unit, 600, 1200], [$unit, 0.5, 100], [$unit, 0, 5000]]);
+
+        $response = $this->actingAs($user)->getJson(route('api.income-statement', ['all_branches' => 1]))->assertOk();
+        $this->assertEqualsWithDelta(599200, $response->json('sales_data.total_revenue'), 0.001);
+        $this->assertEqualsWithDelta(599200, $response->json('sales_data.sales_by_product.0.total_revenue'), 0.001);
+        $this->assertEqualsWithDelta(600.5, $response->json('sales_data.sales_by_product.0.quantity_sold'), 0.001);
+        $this->assertEqualsWithDelta(599200 - 60050, $response->json('gross_profit'), 0.001);
+    }
+
     private function sell(User $user, Warehouse $warehouse, Product $product, string $status, array $lines): void
     {
         $sellId = DB::table('sells')->insertGetId([
@@ -55,10 +79,11 @@ class IncomeStatementCogsTest extends TestCase
             'payment_method' => 'cash', 'status' => $status, 'created_at' => now(), 'updated_at' => now(),
         ]);
 
-        foreach ($lines as [$unitId, $quantity]) {
+        foreach ($lines as $line) {
+            [$unitId, $quantity, $discount] = $line + [2 => 0];
             DB::table('sell_details')->insert([
                 'sell_id' => $sellId, 'product_id' => $product->id, 'unit_id' => $unitId,
-                'quantity' => $quantity, 'price' => 1000, 'diskon' => 0,
+                'quantity' => $quantity, 'price' => 1000, 'diskon' => $discount,
             ]);
         }
     }

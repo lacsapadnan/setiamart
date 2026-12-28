@@ -219,7 +219,8 @@ class IncomeStatementController extends Controller
                 'sd.product_id',
                 'p.name as product_name',
                 DB::raw('SUM(sd.quantity) as total_quantity'),
-                DB::raw('SUM(sd.quantity * (sd.price - COALESCE(sd.diskon, 0))) as total_sales')
+                // diskon is per line, not per unit; a fully returned line (quantity 0) still holds its old discount
+                DB::raw('SUM(CASE WHEN sd.quantity > 0 THEN sd.quantity * sd.price - COALESCE(sd.diskon, 0) ELSE 0 END) as total_sales')
             )
                 ->groupBy('sd.product_id', 'p.name')
                 ->get();
