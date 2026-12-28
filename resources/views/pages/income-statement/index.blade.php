@@ -450,25 +450,6 @@
                 loadData();
             });
 
-            // Handle clear cache button click
-            $('#clearCache').click(function() {
-                $.ajax({
-                    url: '/income-statement/clear-cache',
-                    type: 'POST',
-                    success: function() {
-                        loadData();
-                    },
-                    error: function(xhr) {
-                        console.error('Error clearing cache:', xhr);
-                        Swal.fire({
-                            title: 'Error!',
-                            text: 'Failed to clear cache. Please try again.',
-                            icon: 'error'
-                        });
-                    }
-                });
-            });
-
             // Auto-generate report on page load
             generateReport();
         });
