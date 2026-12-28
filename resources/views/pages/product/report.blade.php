@@ -147,11 +147,19 @@
                     info: true,
                     order: [],
                     pageLength: 10,
+                    serverSide: true,
                     ajax: {
                         url: '{{ route('api.laporan-produk') }}',
                         type: 'GET',
-                        dataSrc: '',
-                        success: function(response) {
+                        data: function(d) {
+                            d.from_date = $('#fromDateFilter').val();
+                            d.to_date = $('#toDateFilter').val();
+                            d.warehouse = $('#warehouseFilter').val();
+                            d.user_id = $('#userFilter').val();
+                            d.for = $('#forFilter').val();
+                            d.product = $('#productFilter').val();
+                        },
+                        dataSrc: function(response) {
                             const numberFormatter = new Intl.NumberFormat('id-ID', {
                                 style: 'currency',
                                 currency: 'IDR',
@@ -165,27 +173,30 @@
                             $('#totalPak').text(response.totalPak);
                             $('#totalEceran').text(response.totalEceran);
 
-                            // Update your DataTable with cashflow data
-                            datatable.clear().rows.add(response.report).draw();
+                            return response.data;
                         },
                     },
                     columns: [{
                             data: null,
+                            searchable: false,
+                            orderable: false,
                             render: function(data, type, row, meta) {
                                 return meta.row + meta.settings._iDisplayStart + 1;
                             }
                         },
                         {
-                            data: "product.name"
+                            data: "product.name",
+                            defaultContent: '-'
                         },
                         {
                             data: "unit_type"
                         },
                         {
-                            data: "total_qty"
+                            data: "total_qty",
+                            name: "qty"
                         },
                         {
-                            data: null,
+                            data: "price",
                             render: function(data, type, row) {
                                 var calculatedData = row.price;
                                 var formattedPrice = new Intl.NumberFormat('id-ID', {
@@ -198,6 +209,7 @@
                         },
                         {
                             data: "total_value",
+                            searchable: false,
                             render: function(data, type, row) {
                                 var formattedPrice = new Intl.NumberFormat('id-ID', {
                                     style: 'currency',
@@ -231,55 +243,14 @@
                             defaultContent: '-'
                         },
                         {
-                            data: "description",
-                            render: $.fn.dataTable.render.text()
+                            // Sudah di-escape server (config datatables.columns.escape).
+                            data: "description"
                         },
                     ],
                 });
 
                 $('#fromDateFilter, #toDateFilter, #warehouseFilter, #userFilter, #forFilter, #productFilter').on('change', function() {
-                    // var selectedMonth = $('#selectedMonthFilter').val();
-                    var fromDate = $('#fromDateFilter').val();
-                    var toDate = $('#toDateFilter').val();
-                    var warehouse_id = $('#warehouseFilter').val();
-                    var user_id = $('#userFilter').val();
-                    var forFilter = $('#forFilter').val();
-                    var productFilter = $('#productFilter').val();
-
-                    // Update the URL based on selected filters
-                    var url = '{{ route('api.laporan-produk') }}';
-                    var params = [];
-
-                    if (fromDate) {
-                        params.push('from_date=' + fromDate);
-                    }
-
-                    if (toDate) {
-                        params.push('to_date=' + toDate);
-                    }
-
-                    if (warehouse_id) {
-                        params.push('warehouse=' + warehouse_id);
-                    }
-
-                    if (user_id) {
-                        params.push('user_id=' + user_id);
-                    }
-
-                    if (forFilter) {
-                        params.push('for=' + forFilter);
-                    }
-
-                    if (productFilter) {
-                        params.push('product=' + productFilter);
-                    }
-
-                    if (params.length > 0) {
-                        url += '?' + params.join('&');
-                    }
-
-                    // Update the DataTable URL and reload the data
-                    datatable.ajax.url(url).load();
+                    datatable.ajax.reload();
                 });
             }
 
@@ -327,8 +298,10 @@
             // Search Datatable --- official docs reference: https://datatables.net/reference/api/search()
             var handleSearchDatatable = () => {
                 const filterSearch = document.querySelector('[data-kt-filter="search"]');
+                let searchTimer;
                 filterSearch.addEventListener('keyup', function(e) {
-                    datatable.search(e.target.value).draw();
+                    clearTimeout(searchTimer);
+                    searchTimer = setTimeout(() => datatable.search(e.target.value).draw(), 400);
                 });
             }
 

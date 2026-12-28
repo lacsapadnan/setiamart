@@ -403,7 +403,37 @@ class PosTasksTest extends TestCase
         $a = $this->user('kasir');
         $this->sell($a);
 
-        $this->actingAs($a)->getJson(route('api.laporan-produk'))->assertJsonPath('report.0.warehouse.name', 'Cabang A');
+        $this->actingAs($a)->getJson(route('api.laporan-produk'))->assertJsonPath('data.0.warehouse.name', 'Cabang A');
+    }
+
+    public function test_product_report_loads_one_page_but_totals_every_row(): void
+    {
+        $user = $this->user('master');
+        foreach (['DUS' => 1, 'PAK' => 2, 'ECERAN' => 3] as $unitType => $qty) {
+            ProductReport::create([
+                'product_id' => $this->product("Barang $unitType")->id, 'warehouse_id' => $this->warehouse->id, 'user_id' => $user->id,
+                'unit' => 'X', 'unit_type' => $unitType, 'qty' => $qty, 'price' => 1000,
+                'type' => 'PENJUALAN', 'for' => 'KELUAR', 'description' => '<b>x</b>',
+            ]);
+        }
+
+        // Same columns the page sends.
+        $columns = [['data' => '', 'searchable' => 'false', 'orderable' => 'false']];
+        foreach (['product.name' => '', 'unit_type' => '', 'total_qty' => 'qty', 'price' => '', 'total_value' => '', 'warehouse.name' => '',
+            'user.name' => '', 'customer.name' => '', 'supplier.name' => '', 'type' => '', 'for' => '', 'description' => ''] as $data => $name) {
+            $columns[] = ['data' => $data, 'name' => $name, 'searchable' => $data === 'total_value' ? 'false' : 'true', 'orderable' => 'true', 'search' => ['value' => '', 'regex' => 'false']];
+        }
+        $load = fn (array $params) => $this->actingAs($user)->getJson(route('api.laporan-produk', $params + ['draw' => 1, 'start' => 0, 'length' => 1, 'columns' => $columns]))
+            ->assertOk()->assertJsonMissingPath('error')->assertJsonCount(1, 'data')->assertJsonPath('recordsTotal', 3)
+            ->assertJsonPath('totalDus', 1)->assertJsonPath('totalPak', 2)->assertJsonPath('totalEceran', 3)->assertJsonPath('totalNilai', 6000);
+
+        $load([])->assertJsonPath('data.0.product.name', 'Barang DUS')->assertJsonPath('data.0.description', '&lt;b&gt;x&lt;/b&gt;');
+        $load(['search' => ['value' => 'Barang PAK', 'regex' => 'false']])->assertJsonPath('recordsFiltered', 1)->assertJsonPath('data.0.product.name', 'Barang PAK');
+
+        foreach (range(1, 12) as $column) {
+            $load(['order' => [['column' => $column, 'dir' => 'desc']]]);
+        }
+        $load(['order' => [['column' => 5, 'dir' => 'desc']]])->assertJsonPath('data.0.product.name', 'Barang ECERAN');
     }
 
     // ---------------------------------------------------------------
