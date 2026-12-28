@@ -432,8 +432,12 @@ class PurchaseController extends Controller
             return response()->json($purchase->details);
         }
 
-        // Otherwise, return full purchase object for debt detail modal
-        return response()->json($purchase);
+        // Otherwise, return the full purchase for the purchase and debt detail modals
+        return response()->json($purchase->loadMissing([
+            'user:id,name',
+            'details.goodsReceiptDetail.goodsReceipt.user:id,name',
+            'appliedDeductions.purchase:id,invoice,order_number',
+        ]));
     }
 
     /**

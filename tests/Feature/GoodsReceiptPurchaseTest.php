@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Models\Warehouse;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class GoodsReceiptPurchaseTest extends TestCase
@@ -326,6 +327,32 @@ class GoodsReceiptPurchaseTest extends TestCase
         $this->actingAs($this->purchaser)->delete(route('pembelian.destroy', $purchaseB->id));
         $this->assertNull($purchaseB->fresh());
         $this->actingAs($this->purchaser)->getJson(route('api.pembelian.potongan', ['supplier_id' => $this->supplier->id]))->assertJsonCount(2);
+    }
+
+    public function test_purchase_detail_returns_the_receipt_behind_each_line(): void
+    {
+        $receipt = $this->createReceipt();
+        $minyak = $receipt->details[1];
+        $this->addToCart($this->purchaser, [$minyak->id]);
+        PurchaseCart::where('goods_receipt_detail_id', $minyak->id)->update(['quantity' => 6]);
+        $this->storePurchase();
+        $this->allow($this->purchaser, 'baca pembelian');
+        $this->purchaser->assignRole(Role::firstOrCreate(['name' => 'kasir', 'guard_name' => 'web']));
+        $url = route('pembelian.show', Purchase::firstOrFail()->id);
+
+        $detail = $this->actingAs($this->purchaser)->getJson($url)->assertOk()
+            ->assertJsonPath('user.name', $this->purchaser->name)
+            ->assertJsonPath('applied_deductions', [])
+            ->assertJsonPath('details.0.product.name', 'Minyak')
+            ->assertJsonPath('details.0.unit.name', 'Pcs')
+            ->assertJsonPath('details.0.goods_receipt_detail.goods_receipt.receipt_number', $receipt->receipt_number)
+            ->assertJsonPath('details.0.goods_receipt_detail.goods_receipt.delivery_note', 'SJ-001')
+            ->assertJsonPath('details.0.goods_receipt_detail.goods_receipt.user.name', $this->gudang->name)
+            ->json('details.0');
+        $this->assertSame([6.0, 7.0], [(float) $detail['quantity'], (float) $detail['goods_receipt_detail']['quantity']]);
+
+        // the purchase return page still gets a plain list of lines
+        $this->getJson($url.'?details_only=true')->assertOk()->assertJsonCount(1)->assertJsonPath('0.product.name', 'Minyak');
     }
 
     public function test_purchase_rejects_cart_lines_not_from_a_receipt(): void
