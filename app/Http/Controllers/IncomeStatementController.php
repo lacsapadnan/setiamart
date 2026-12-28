@@ -257,76 +257,44 @@ class IncomeStatementController extends Controller
     private function calculateCostOfGoodsSoldOptimized($fromDate, $endDate, $warehouse_id, $user_id, $warehouse, $all_branches = false)
     {
         try {
-            // Get COGS data from sell_details with proper cost pricing
-            $baseQuery = DB::table('sells as s')
+            // Same unit rules as convertToEceran(): an empty conversion counts as 1, quantities <= 0 as 0.
+            $eceran = 'CASE WHEN sd.quantity <= 0 THEN 0
+                WHEN sd.unit_id = p.unit_dus THEN sd.quantity * CASE WHEN p.dus_to_eceran > 0 THEN p.dus_to_eceran ELSE 1 END
+                WHEN sd.unit_id = p.unit_pak THEN sd.quantity * CASE WHEN p.pak_to_eceran > 0 THEN p.pak_to_eceran ELSE 1 END
+                ELSE sd.quantity END';
+            $costPrice = 'CASE WHEN w.isOutOfTown = 1
+                THEN COALESCE(p.lastest_price_eceran_out_of_town, p.lastest_price_eceran, 0)
+                ELSE COALESCE(p.lastest_price_eceran, 0) END';
+
+            $rows = DB::table('sells as s')
                 ->join('sell_details as sd', 's.id', '=', 'sd.sell_id')
                 ->join('products as p', 'sd.product_id', '=', 'p.id')
+                ->leftJoin('warehouses as w', 's.warehouse_id', '=', 'w.id')
                 ->where('s.status', 'lunas')  // Only include paid transactions
-                ->whereBetween('s.created_at', [$fromDate, $endDate]);
-
-            if ($warehouse_id && !$all_branches) {
-                $baseQuery->where('s.warehouse_id', $warehouse_id);
-            }
-
-            if ($user_id) {
-                $baseQuery->where('s.cashier_id', $user_id);
-            }
-
-            // Get the data with warehouse info for cost price calculation
-            $salesData = $baseQuery
-                ->select(
-                    'sd.product_id',
-                    'p.name as product_name',
-                    'sd.quantity',
-                    'sd.unit_id',
-                    'p.lastest_price_eceran',
-                    'p.lastest_price_eceran_out_of_town',
-                    's.warehouse_id'
-                )
+                ->whereBetween('s.created_at', [$fromDate, $endDate])
+                ->when($warehouse_id && !$all_branches, fn ($query) => $query->where('s.warehouse_id', $warehouse_id))
+                ->when($user_id, fn ($query) => $query->where('s.cashier_id', $user_id))
+                ->groupBy('sd.product_id', 'p.name')
+                ->select('sd.product_id', 'p.name as product_name')
+                ->selectRaw("SUM($eceran) as quantity_eceran")
+                ->selectRaw("SUM(($eceran) * ($costPrice)) as total_cogs")
                 ->get();
 
             $totalCogs = 0;
             $cogsByProduct = [];
 
-            foreach ($salesData as $item) {
-                // Determine if warehouse is out of town
-                $isOutOfTown = false;
-                if ($item->warehouse_id) {
-                    $itemWarehouse = Warehouse::find($item->warehouse_id);
-                    $isOutOfTown = $itemWarehouse ? ($itemWarehouse->isOutOfTown ?? false) : false;
-                }
+            foreach ($rows as $row) {
+                $quantity = floatval($row->quantity_eceran);
+                $cogs = floatval($row->total_cogs);
+                $totalCogs += $cogs;
 
-                // Get cost price based on location
-                $costPrice = $isOutOfTown ?
-                    floatval($item->lastest_price_eceran_out_of_town ?? $item->lastest_price_eceran ?? 0) :
-                    floatval($item->lastest_price_eceran ?? 0);
-
-                // Convert quantity to eceran for consistency
-                $product = Product::find($item->product_id);
-                $quantityInEceran = $this->convertToEceran($item->quantity, $item->unit_id, $product);
-
-                // Calculate total cost for this item (cost per eceran * quantity in eceran)
-                $itemTotalCost = $quantityInEceran * $costPrice;
-                $totalCogs += $itemTotalCost;
-
-                // Aggregate by product
-                if (!isset($cogsByProduct[$item->product_id])) {
-                    $cogsByProduct[$item->product_id] = [
-                        'product_name' => $item->product_name,
-                        'quantity_sold_eceran' => 0,
-                        'total_cogs' => 0,
-                        'cost_price' => $costPrice
-                    ];
-                }
-
-                $cogsByProduct[$item->product_id]['quantity_sold_eceran'] += $quantityInEceran;
-                $cogsByProduct[$item->product_id]['total_cogs'] += $itemTotalCost;
-
-                // Update average cost price
-                if ($cogsByProduct[$item->product_id]['quantity_sold_eceran'] > 0) {
-                    $cogsByProduct[$item->product_id]['cost_price'] =
-                        $cogsByProduct[$item->product_id]['total_cogs'] / $cogsByProduct[$item->product_id]['quantity_sold_eceran'];
-                }
+                $cogsByProduct[$row->product_id] = [
+                    'product_name' => $row->product_name,
+                    'quantity_sold_eceran' => $quantity,
+                    'total_cogs' => $cogs,
+                    // Average cost, weighted by quantity
+                    'cost_price' => $quantity > 0 ? $cogs / $quantity : 0
+                ];
             }
 
             return [
