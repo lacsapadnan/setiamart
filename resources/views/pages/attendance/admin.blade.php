@@ -326,12 +326,16 @@
 
                 let actions = `
                     <div class="gap-2 d-flex">
+                        @can('update absensi')
                         <button class="btn btn-sm btn-warning edit-btn" data-id="${attendance.id}" title="Edit">
                             Edit
                         </button>
+                        @endcan
+                        @can('hapus absensi')
                         <button class="btn btn-sm btn-danger delete-btn" data-id="${attendance.id}" title="Hapus">
                             Hapus
                         </button>
+                        @endcan
                     </div>
                 `;
 

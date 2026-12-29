@@ -426,12 +426,15 @@
                     render: function(data, type, row) {
                         return `
                             <div class="btn-group" role="group">
+                                @can('update absensi')
                                 <button type="button" class="btn btn-sm btn-primary btn-edit" data-id="${row.id}">
                                     <i class="ki-duotone ki-pencil fs-5">
                                         <span class="path1"></span>
                                         <span class="path2"></span>
                                     </i>
                                 </button>
+                                @endcan
+                                @can('hapus absensi')
                                 <button type="button" class="btn btn-sm btn-danger btn-delete" data-id="${row.id}">
                                     <i class="ki-duotone ki-trash fs-5">
                                         <span class="path1"></span>
@@ -441,6 +444,7 @@
                                         <span class="path5"></span>
                                     </i>
                                 </button>
+                                @endcan
                             </div>
                         `;
                     }

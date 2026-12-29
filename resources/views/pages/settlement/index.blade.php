@@ -37,7 +37,9 @@
             </div>
         </div>
         <div class="gap-5 card-toolbar flex-row-fluid justify-content-end">
+            @can('simpan settlement')
             <button id="submitBtn" class="btn btn-success">Simpan</button>
+            @endcan
             <a class="btn btn-primary" href="{{ route('settlement.create') }}">Lihat Settlement</a>
             <div id="kt_datatable_example_export_menu"
                 class="py-4 menu menu-sub menu-sub-dropdown menu-column menu-rounded menu-gray-600 menu-state-bg-light-primary fw-semibold fs-7 w-200px"
@@ -106,7 +108,9 @@
         </div>
     </div>
 </div>
+@can('simpan settlement')
 @includeIf('pages.settlement.modal')
+@endcan
 @endsection
 
 @push('addon-script')
@@ -201,7 +205,9 @@
                                 }).format(data || 0).replace(",00", "");
 
                                 return `
+                                    @can('simpan settlement')
                                     <input type="text" inputmode="numeric" data-rupiah name="total_received" class="form-control min-w-200px" placeholder="Jumlah diterima">
+                                    @endcan
                                     <input type="hidden" name="mutation_id" value="${row.id}">
                                     <div class="text-muted fs-7 mt-1">Sudah diterima: ${received}</div>
                                 `;
@@ -223,12 +229,14 @@
                             orderable: false,
                             render: function(data, type, row) {
                                 return `
+                                    @can('simpan settlement')
                                     <button class="btn btn-success btn-open-modal"
                                         data-bs-toggle="modal"
                                         data-bs-target="#kt_modal_1"
                                         data-amount="${row.amount}"
                                         data-mutation-id="${row.id}"
                                         data-outstanding="${row.outstanding}">Aksi</button>
+                                    @endcan
                                 `;
                             }
                         }

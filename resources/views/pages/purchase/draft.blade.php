@@ -81,12 +81,14 @@
                         data: 'id',
                         render: function(data) {
                             return `
+                                @canany(['simpan pembelian', 'update pembelian'])
                                 <a href="/pembelian-draft/${data}" class="btn btn-sm btn-primary">Lanjutkan Transaksi</a>
                                 <form action="/pembelian-draft/${data}" method="POST" class="d-inline">
                                     @method('delete')
                                     @csrf
                                     <button type="submit" class="btn btn-sm btn-danger">Hapus</button>
                                 </form>
+                                @endcanany
                             `;
                         }
                     },
