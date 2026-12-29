@@ -95,6 +95,8 @@ class SettlementController extends Controller
             $inputRequests = $request->input('requests');
 
             if (empty($inputRequests)) {
+                DB::rollBack();
+
                 return response()->json(['error' => 'No requests to process'], 400);
             }
 
@@ -162,11 +164,15 @@ class SettlementController extends Controller
             $mutation = TreasuryMutation::lockForUpdate()->find($request->mutation_id);
 
             if (!$mutation) {
+                DB::rollBack();
+
                 return redirect()->back()->withErrors(['error' => 'Mutasi treasury tidak ditemukan.']);
             }
 
             // Validate that the mutation amount is available
             if (!$mutation->amount || !is_numeric($mutation->amount)) {
+                DB::rollBack();
+
                 return redirect()->back()->withErrors(['error' => 'Jumlah mutasi tidak valid.']);
             }
 

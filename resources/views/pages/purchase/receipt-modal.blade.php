@@ -154,6 +154,9 @@
                     $select.append(new Option(label, r.id));
                 });
                 renderLines();
+            }).fail(function(xhr) {
+                $select.html('<option value="">Gagal memuat penerimaan</option>');
+                showAjaxError(xhr, 'Gagal memuat penerimaan barang. Tutup, lalu coba lagi.');
             });
         });
 

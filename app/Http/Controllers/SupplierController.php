@@ -74,7 +74,10 @@ class SupplierController extends Controller
     public function destroy(string $id)
     {
         $supplier = Supplier::findOrFail($id);
-        $supplier->delete();
+        if (! $this->deleteUnlessInUse(fn () => $supplier->delete())) {
+            return redirect()->back()->with('error', 'Supplier tidak bisa dihapus karena masih dipakai data lain.');
+        }
+
         return redirect()->back()->with('success', 'Data supplier berhasil dihapus');
     }
 
@@ -91,7 +94,7 @@ class SupplierController extends Controller
         return redirect()->back()->with('success', 'Supplier berhasil diimport');
     }
 
-    public function downloadTemplate()
+    public function download()
     {
         $template = public_path('assets/template/template_import_supplier.xlsx');
         return response()->download($template);

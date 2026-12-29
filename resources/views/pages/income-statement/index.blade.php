@@ -121,7 +121,7 @@
                 @else
                 <div class="col-md-3">
                     <input type="hidden" id="warehouseFilter" value="{{ auth()->user()->warehouse_id }}">
-                    <input type="text" class="form-control" value="{{ auth()->user()->warehouse->name }}" disabled>
+                    <input type="text" class="form-control" value="{{ auth()->user()->warehouse?->name ?? '-' }}" disabled>
                 </div>
                 <div class="col-md-3">
                     <input type="hidden" id="userFilter" value="{{ auth()->id() }}">

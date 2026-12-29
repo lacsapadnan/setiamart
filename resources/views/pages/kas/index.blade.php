@@ -456,6 +456,8 @@
 
                     // Show modal
                     $('#kt_modal_1').modal('show');
+                }).fail(function(xhr) {
+                    showAjaxError(xhr, 'Gagal memuat data kas. Coba lagi.');
                 });
             });
 

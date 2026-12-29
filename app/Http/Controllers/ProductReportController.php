@@ -40,7 +40,7 @@ class ProductReportController extends Controller
                 Carbon::parse($toDate)->endOfDay(),
             ]);
 
-        if ($role[0] !== 'master') {
+        if ($role->first() !== 'master') {
             $query->where('product_reports.user_id', auth()->user()->id)
                 ->where('product_reports.warehouse_id', auth()->user()->warehouse_id);
         } else {
@@ -97,7 +97,7 @@ class ProductReportController extends Controller
 
             // Check if user has permission to delete this record
             $userRoles = auth()->user()->getRoleNames();
-            if ($userRoles[0] !== 'master') {
+            if ($userRoles->first() !== 'master') {
                 // Non-master users can only delete their own records from their warehouse
                 if (
                     $productReport->user_id !== auth()->user()->id ||

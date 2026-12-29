@@ -73,8 +73,8 @@
                     alert('Return confirmed successfully');
                     location.reload();
                 },
-                error: function(error) {
-                    console.error('Save error:', error);
+                error: function(xhr) {
+                    showAjaxError(xhr, 'Gagal mengonfirmasi retur. Muat ulang halaman dan periksa status retur sebelum mencoba lagi.');
                 }
             });
 
@@ -225,8 +225,8 @@
                     // Open the modal
                     $('#kt_modal_1').modal('show');
                 },
-                error: function(xhr, status, error) {
-                    console.error(error); // Handle the error appropriately
+                error: function(xhr) {
+                    showAjaxError(xhr, 'Gagal memuat detail retur. Coba lagi.');
                 }
             });
         }

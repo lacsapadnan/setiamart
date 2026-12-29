@@ -24,12 +24,12 @@ class UserUpdateRequest extends FormRequest
         $userId = $this->route('user'); // Get the user ID from the route parameter
 
         return [
-            'name' => 'required|string|max:255',
-            'role' => 'required|string|max:255',
-            'email' => 'required|string|email|max:255|unique:users,email,' . $userId,
+            'name' => 'sometimes|required|string|max:255',
+            'role' => 'required|exists:roles,id',
+            'email' => 'sometimes|required|string|email|max:255|unique:users,email,' . $userId,
             'warehouse_id' => 'nullable|exists:warehouses,id',
             'permissions' => 'nullable|array',
-            'permissions.*' => 'exists:permissions,id'
+            'permissions.*' => 'exists:permissions,name'
         ];
     }
 
@@ -45,8 +45,7 @@ class UserUpdateRequest extends FormRequest
             'name.string' => 'Nama harus berupa string!',
             'name.max' => 'Nama maksimal 255 karakter!',
             'role.required' => 'Role harus diisi!',
-            'role.string' => 'Role harus berupa string!',
-            'role.max' => 'Role maksimal 255 karakter!',
+            'role.exists' => 'Role tidak ditemukan!',
             'email.required' => 'Email harus diisi!',
             'email.string' => 'Email harus berupa string!',
             'email.email' => 'Email harus berupa email!',

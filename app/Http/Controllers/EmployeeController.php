@@ -143,10 +143,14 @@ class EmployeeController extends Controller
      */
     public function toggleActive(string $id)
     {
+        $employee = Employee::find($id);
+        if (! $employee) {
+            return response()->json(['success' => false, 'message' => 'Karyawan tidak ditemukan.'], 404);
+        }
+
         try {
             DB::beginTransaction();
 
-            $employee = Employee::findOrFail($id);
             $isActive = request('isActive');
 
             // Convert to proper boolean
@@ -168,9 +172,11 @@ class EmployeeController extends Controller
             ]);
         } catch (\Throwable $th) {
             DB::rollBack();
+            report($th);
+
             return response()->json([
                 'success' => false,
-                'message' => $th->getMessage()
+                'message' => 'Gagal memperbarui status karyawan.'
             ], 500);
         }
     }
@@ -180,23 +186,17 @@ class EmployeeController extends Controller
      */
     public function destroy(string $id)
     {
-        try {
-            DB::beginTransaction();
+        $employee = Employee::findOrFail($id);
 
-            $employee = Employee::findOrFail($id);
-
-            // Delete KTP image if exists
-            if ($employee->ktp && Storage::disk('public')->exists($employee->ktp)) {
-                Storage::disk('public')->delete($employee->ktp);
-            }
-
-            $employee->delete();
-
-            DB::commit();
-            return redirect()->back()->withSuccess('Karyawan berhasil dihapus');
-        } catch (\Throwable $th) {
-            DB::rollBack();
-            return redirect()->back()->withErrors($th->getMessage());
+        if (! $this->deleteUnlessInUse(fn () => $employee->delete())) {
+            return redirect()->back()->withErrors('Karyawan tidak bisa dihapus karena masih dipakai data lain, misalnya absensi.');
         }
+
+        // Delete KTP image if exists
+        if ($employee->ktp && Storage::disk('public')->exists($employee->ktp)) {
+            Storage::disk('public')->delete($employee->ktp);
+        }
+
+        return redirect()->back()->withSuccess('Karyawan berhasil dihapus');
     }
 }

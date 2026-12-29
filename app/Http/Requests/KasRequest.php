@@ -23,8 +23,9 @@ class KasRequest extends FormRequest
     {
         return [
             'date' => 'required|date',
-            'type' => 'required',
-            'amount' => 'required',
+            'type' => 'required|in:Kas Masuk,Kas Keluar',
+            'invoice' => $this->isMethod('post') ? 'required' : 'nullable',
+            'amount' => 'required|numeric',
             'description' => 'nullable',
             'kas_income_item_id' => 'nullable',
             'kas_expense_item_id' => 'nullable',
@@ -43,6 +44,9 @@ class KasRequest extends FormRequest
             'date.required' => 'Tanggal harus diisi',
             'date.date' => 'Tanggal harus berupa tanggal',
             'type.required' => 'Tipe harus diisi',
+            'type.in' => 'Tipe harus Kas Masuk atau Kas Keluar',
+            'invoice.required' => 'Faktur harus diisi',
+            'amount.numeric' => 'Jumlah harus berupa angka',
             'amount.required' => 'Jumlah harus diisi',
         ];
     }

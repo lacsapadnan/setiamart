@@ -93,7 +93,7 @@ class CustomerController extends Controller
             ->with('success', 'Customer berhasil diimport');
     }
 
-    public function downloadTemplate()
+    public function download()
     {
         $template = public_path('assets/template/template_import_customer.xlsx');
         return response()->download($template);
