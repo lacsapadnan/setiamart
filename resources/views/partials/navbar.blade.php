@@ -446,7 +446,7 @@
                 </div>
                 <!--end:Menu item-->
                 @endif
-                @if (auth()->user()->hasAnyDirectPermission(['baca kas', 'baca mutasi']))
+                @if (auth()->user()->canAny(['baca kas', 'baca item pendapatan kas', 'baca item pengeluaran kas', 'baca mutasi']))
                 <!--begin:Menu item-->
                 <div data-kt-menu-trigger="{default: 'click', lg: 'hover'}" data-kt-menu-placement="bottom-start"
                     class="menu-item menu-lg-down-accordion menu-sub-lg-down-indention me-0 me-lg-2">
@@ -469,7 +469,7 @@
                         </div>
                         <!--end:Menu item-->
                         @endcan
-                        @can('item pendapatan kas')
+                        @can('baca item pendapatan kas')
                         <!--begin:Menu item-->
                         <div class="menu-item {{ request()->routeIs('kas-income-item.*') ? ' here' : '' }}">
                             <!--begin:Menu link-->
@@ -480,7 +480,7 @@
                         </div>
                         <!--end:Menu item-->
                         @endcan
-                        @can('item pengeluaran kas')
+                        @can('baca item pengeluaran kas')
                         <!--begin:Menu item-->
                         <div class="menu-item {{ request()->routeIs('kas-expense-item.*') ? ' here' : '' }}">
                             <!--begin:Menu link-->
@@ -615,6 +615,7 @@
                 </div>
                 <!--end:Menu item-->
                 @endif
+                @canany(['baca laba rugi', ...explode('|', \App\Http\Middleware\AuthorizeRoute::PRODUCT_LOOKUP)])
                 <div data-kt-menu-trigger="{default: 'click', lg: 'hover'}" data-kt-menu-placement="bottom-start"
                     class="menu-item menu-lg-down-accordion menu-sub-lg-down-indention me-0 me-lg-2">
                     <!--begin:Menu link-->
@@ -640,6 +641,7 @@
                         <!--end:Menu link-->
                         @endcan
                         <!--begin:Menu link-->
+                        @canany(explode('|', \App\Http\Middleware\AuthorizeRoute::PRODUCT_LOOKUP))
                         <a class="menu-link" href="{{ route('produk.laporan') }}">
                             <span class="menu-icon">
                                 <i class="ki-duotone ki-document fs-2">
@@ -649,6 +651,7 @@
                             </span>
                             <span class="menu-title">Produk</span>
                         </a>
+                        @endcanany
                         <!--end:Menu link-->
                         @can('baca laba rugi')
                         <!--begin:Menu link-->
@@ -665,6 +668,7 @@
                         @endcan
                     </div>
                 </div>
+                @endcanany
                 <div data-kt-menu-trigger="{default: 'click', lg: 'hover'}" data-kt-menu-placement="bottom-start"
                     class="menu-item menu-lg-down-accordion menu-sub-lg-down-indention me-0 me-lg-2">
                     <!--begin:Menu link-->

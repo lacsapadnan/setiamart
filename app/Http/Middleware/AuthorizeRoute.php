@@ -16,9 +16,9 @@ class AuthorizeRoute
     /** For methods every signed-in user may call, or that already check permissions themselves. */
     private const ANYONE = '*';
 
-    private const STOCK_LOOKUP = 'baca inventory|baca pindah stok|baca penjualan|simpan penjualan|update penjualan|baca draft|baca pembelian|simpan pembelian|update pembelian|simpan retur';
+    private const STOCK_LOOKUP = 'baca inventory|baca pindah stok|simpan pindah stok|update pindah stok|baca penjualan|simpan penjualan|update penjualan|baca draft|baca pembelian|simpan pembelian|update pembelian|simpan retur';
 
-    private const PRODUCT_LOOKUP = 'baca produk|baca laporan|baca penjualan|baca pembelian|simpan pembelian|update pembelian|baca penerimaan barang|simpan penerimaan barang|update penerimaan barang';
+    public const PRODUCT_LOOKUP = 'baca produk|baca laporan|baca penjualan|baca pembelian|simpan pembelian|update pembelian|baca penerimaan barang|simpan penerimaan barang|update penerimaan barang';
 
     /**
      * Controller => permission (any of, separated by "|") => methods.
@@ -96,7 +96,8 @@ class AuthorizeRoute
             'simpan penjualan' => ['create', 'store', 'addCart', 'updateCartQuantity', 'destroyCart'],
             'update penjualan' => ['edit', 'update'],
             'hapus penjualan' => ['destroy'],
-            'baca piutang' => ['credit', 'payCredit'],
+            'baca piutang' => ['credit'],
+            'bayar piutang' => ['payCredit'],
             'baca piutang|baca hutang' => ['dataCredit'],
             'baca penjualan|simpan penjualan|update penjualan' => ['checkCustomerStatus', 'validateMasterPassword'],
         ],
@@ -120,7 +121,8 @@ class AuthorizeRoute
             'simpan pembelian|update pembelian' => ['addCart', 'updateCartQuantity', 'destroyCart'],
             'update pembelian' => ['edit', 'update'],
             'hapus pembelian' => ['destroy'],
-            'baca hutang' => ['debt', 'payDebtPage', 'payDebt'],
+            'baca hutang' => ['debt'],
+            'bayar hutang' => ['payDebtPage', 'payDebt'],
             'baca hutang|baca piutang' => ['dataDebt'],
         ],
         Controllers\PurchaseDraftController::class => [
@@ -135,7 +137,7 @@ class AuthorizeRoute
             'hapus retur' => ['destroy'],
         ],
 
-        // Stock. Transfers only have a "baca" permission; "hapus pindah stok" is what the delete button checks.
+        // Stock
         Controllers\InventoryController::class => [
             'baca inventory' => ['index', 'data', 'show', 'exportData'],
             self::STOCK_LOOKUP => ['dataAll'],
@@ -145,11 +147,14 @@ class AuthorizeRoute
             self::ANYONE => ['lowStock', 'lowStockPage'], // navbar bell and its page, limited to the user's branch
         ],
         Controllers\SendStockController::class => [
-            'baca pindah stok' => ['index', 'data', 'show', 'print', 'create', 'store', 'edit', 'update', 'addCart', 'updateCartQuantity', 'destroyCart'],
+            'baca pindah stok' => ['index', 'data', 'show', 'print'],
+            'simpan pindah stok' => ['create', 'store', 'addCart', 'updateCartQuantity', 'destroyCart'],
+            'update pindah stok' => ['edit', 'update'],
             'hapus pindah stok' => ['destroy'],
         ],
         Controllers\SendStockDraftController::class => [
-            'baca pindah stok' => ['index', 'data', 'show', 'store', 'edit', 'update', 'destroy', 'complete', 'addToExistingDraft', 'addCart', 'updateCartQuantity', 'destroyCart'],
+            'baca pindah stok' => ['index', 'data', 'show'],
+            'simpan pindah stok|update pindah stok' => ['store', 'edit', 'update', 'destroy', 'complete', 'addToExistingDraft', 'addCart', 'updateCartQuantity', 'destroyCart'],
         ],
         Controllers\GoodsReceiptController::class => [
             self::ANYONE => ['index', 'data', 'show', 'create', 'store', 'edit', 'update', 'destroy'], // checked in routes/web.php
@@ -163,17 +168,26 @@ class AuthorizeRoute
             'hapus kas' => ['destroy'],
         ],
         Controllers\KasIncomeItemController::class => [
-            'item pendapatan kas' => ['index', 'data', 'store', 'update', 'destroy'],
+            'baca item pendapatan kas' => ['index', 'data'],
+            'simpan item pendapatan kas' => ['store'],
+            'update item pendapatan kas' => ['update'],
+            'hapus item pendapatan kas' => ['destroy'],
         ],
         Controllers\KasExpenseItemController::class => [
-            'item pengeluaran kas' => ['index', 'data', 'store', 'update', 'destroy'],
+            'baca item pengeluaran kas' => ['index', 'data'],
+            'simpan item pengeluaran kas' => ['store'],
+            'update item pengeluaran kas' => ['update'],
+            'hapus item pengeluaran kas' => ['destroy'],
         ],
         Controllers\TreasuryMutationController::class => [
-            'baca mutasi' => ['index', 'data', 'store', 'edit', 'update'],
+            'baca mutasi' => ['index', 'data', 'edit', 'update'], // edit and update always answer 404
+            'simpan mutasi' => ['store'],
             'hapus mutasi kas' => ['destroy'],
         ],
         Controllers\SettlementController::class => [
-            'baca settlement' => ['index', 'data', 'combinedData', 'serverSide', 'create', 'store', 'actionStore', 'show', 'edit', 'update', 'destroy'],
+            'baca settlement' => ['index', 'data', 'combinedData', 'serverSide', 'create', 'show', 'edit', 'update'], // create is the settlement list; show, edit and update always answer 404
+            'simpan settlement' => ['store', 'actionStore'],
+            'hapus settlement' => ['destroy'],
         ],
 
         // Reports

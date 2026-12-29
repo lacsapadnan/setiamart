@@ -22,7 +22,7 @@
             <!--end::Search-->
         </div>
         <div class="gap-5 card-toolbar flex-row-fluid justify-content-end">
-            @can('simpan kas')
+            @can('simpan item pendapatan kas')
             <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#kt_modal_1">
                 Tambah Item
             </button>
@@ -47,13 +47,13 @@
                             <td>{{ $item->name }}</td>
                             <td>
                                 <div class="gap-2 d-flex">
-                                    @can('update kas')
+                                    @can('update item pendapatan kas')
                                     <button type="button" class="btn btn-sm btn-warning" data-bs-toggle="modal"
                                         data-bs-target="#editModal{{ $item->id }}">
                                         Edit
                                     </button>
                                     @endcan
-                                    @can('hapus kas')
+                                    @can('hapus item pendapatan kas')
                                     <form action="{{ route('kas-income-item.destroy', $item->id) }}" method="POST"
                                         class="delete-form">
                                         @csrf

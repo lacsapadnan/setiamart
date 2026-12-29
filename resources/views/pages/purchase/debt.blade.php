@@ -425,7 +425,9 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
+                @can('bayar hutang')
                 <a href="#" id="detailPaymentLink" class="btn btn-primary">Bayar Hutang</a>
+                @endcan
             </div>
         </div>
     </div>
@@ -522,7 +524,9 @@
                             render: function(data, type, row) {
                                 return `
                                     <div class="d-flex gap-2">
+                                        @can('bayar hutang')
                                         <a href="bayar-hutang/${row.id}" class="btn btn-sm btn-primary">Bayar</a>
+                                        @endcan
                                         <button class="btn btn-sm btn-info" onclick="showDebtDetail(${row.id})">
                                             <i class="ki-duotone ki-eye fs-6"></i>
                                             Detail
@@ -934,7 +938,9 @@ function showDebtDetail(purchaseId) {
             document.getElementById('detailRemaining').textContent = remaining;
 
             // Set payment link
+            @can('bayar hutang')
             document.getElementById('detailPaymentLink').href = `bayar-hutang/${purchaseId}`;
+            @endcan
 
             // Store products data for pagination
             debtProductsData = data.details || [];

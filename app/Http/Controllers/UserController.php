@@ -89,6 +89,13 @@ class UserController extends Controller
                 return 'Laba';
             }
 
+            // Own cards, so each one lists its baca/simpan/update/hapus together
+            foreach (['item pendapatan', 'item pengeluaran', 'mutasi'] as $module) {
+                if (str_contains($permission->name, $module)) {
+                    return ucfirst($module);
+                }
+            }
+
             if (strpos($permission->name, 'kas') !== false && strpos($permission->name, 'kasbon') === false) {
                 return 'Kas';
             }

@@ -445,7 +445,7 @@ class PosTasksTest extends TestCase
         $user = User::factory()->create(['warehouse_id' => $this->warehouse->id]);
         $user->assignRole($role);
 
-        foreach (['baca penjualan', 'simpan penjualan', 'baca draft', 'baca produk', 'baca settlement', 'simpan kas', 'update kas', 'hapus kas'] as $permission) {
+        foreach (['baca penjualan', 'simpan penjualan', 'baca draft', 'baca produk', 'baca settlement', 'simpan settlement', 'hapus settlement', 'simpan kas', 'update kas', 'hapus kas'] as $permission) {
             $user->givePermissionTo(\Spatie\Permission\Models\Permission::firstOrCreate(['name' => $permission, 'guard_name' => 'web']));
         }
 
