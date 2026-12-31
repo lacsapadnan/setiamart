@@ -1025,9 +1025,8 @@
                         success: function(response) {
                             location.reload();
                         },
-                        error: function(xhr, status, error) {
-                            // Handle error response
-                            console.log(xhr.responseText);
+                        error: function(xhr) {
+                            showAjaxError(xhr, 'Gagal menambahkan barang ke keranjang. Coba lagi.');
                         }
                     });
                 });

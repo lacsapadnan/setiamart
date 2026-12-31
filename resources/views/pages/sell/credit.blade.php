@@ -296,7 +296,9 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Tutup</button>
+                @can('bayar piutang')
                 <button type="button" class="btn btn-primary" onclick="openPaymentModalFromDetail()">Terima Pembayaran</button>
+                @endcan
             </div>
         </div>
     </div>
@@ -551,7 +553,9 @@
                             "render": function(data, type, row) {
                                 return `
                                     <div class="d-flex gap-2">
+                                        @can('bayar piutang')
                                         <button class="btn btn-sm btn-primary" onclick="openPaymentModal(${data}, ${row.grand_total - row.pay})">Terima</button>
+                                        @endcan
                                         <button class="btn btn-sm btn-info" onclick="showCreditDetail(${data})">
                                             <i class="ki-duotone ki-eye fs-6"></i>
                                             Detail
@@ -795,6 +799,9 @@
                             text: response.message,
                         });
                     }
+                },
+                error: function(xhr) {
+                    showAjaxError(xhr, 'Gagal membayar piutang. Muat ulang halaman dan periksa sisa piutang sebelum mencoba lagi.');
                 },
     });
 });

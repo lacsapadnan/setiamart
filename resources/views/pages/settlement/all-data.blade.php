@@ -174,11 +174,13 @@
                             "data": "id",
                             "render": function(data, type, row) {
                                 return `
+                                    @can('hapus settlement')
                                     <form action="/settlement/${data}" method="POST" class="d-inline">
                                         @csrf
                                         @method('delete')
                                         <button class="btn btn-sm btn-danger" onclick="return confirm('Yakin ingin mengembalikan data?')">Kembali ke kas kecil</button>
                                     </form>
+                                    @endcan
                                 `;
                             }
                         },

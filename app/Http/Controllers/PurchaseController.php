@@ -417,7 +417,7 @@ class PurchaseController extends Controller
         ]);
 
         // Apply warehouse filter for non-master users
-        if ($userRoles[0] != 'master') {
+        if ($userRoles->first() != 'master') {
             $query->where('warehouse_id', auth()->user()->warehouse_id);
         }
 
@@ -432,8 +432,12 @@ class PurchaseController extends Controller
             return response()->json($purchase->details);
         }
 
-        // Otherwise, return full purchase object for debt detail modal
-        return response()->json($purchase);
+        // Otherwise, return the full purchase for the purchase and debt detail modals
+        return response()->json($purchase->loadMissing([
+            'user:id,name',
+            'details.goodsReceiptDetail.goodsReceipt.user:id,name',
+            'appliedDeductions.purchase:id,invoice,order_number',
+        ]));
     }
 
     /**
@@ -583,6 +587,8 @@ class PurchaseController extends Controller
             $purchase = Purchase::with(['details.product', 'details.unit', 'details.goodsReceiptDetail'])->find($id);
 
             if (! $purchase) {
+                DB::rollBack();
+
                 return redirect()->route('pembelian.index')->with('error', 'Data pembelian tidak ditemukan');
             }
 
@@ -628,6 +634,8 @@ class PurchaseController extends Controller
 
     public function addCart(Request $request)
     {
+        $request->validate(['requests' => 'required|array'], ['requests.required' => 'Tidak ada barang yang dipilih']);
+
         $userId = auth()->id();
         $requests = $request->input('requests');
 
@@ -828,8 +836,7 @@ class PurchaseController extends Controller
 
     public function destroyCart($id)
     {
-        $purchaseCart = PurchaseCart::find($id);
-        $purchaseCart->delete();
+        PurchaseCart::find($id)?->delete(); // already gone (double click, old tab) is fine
 
         return redirect()->back();
     }
@@ -938,7 +945,7 @@ class PurchaseController extends Controller
 
     public function payDebtPage(string $id)
     {
-        $debt = Purchase::with('supplier', 'treasury', 'warehouse')->find($id);
+        $debt = Purchase::with('supplier', 'treasury', 'warehouse')->findOrFail($id);
         $purchaseReturs = PurchaseRetur::with(['details' => function ($query) {
             $query->where('status', '!=', 'clearance')
                 ->orWhereNull('status');
@@ -968,6 +975,8 @@ class PurchaseController extends Controller
             // Fetch debt
             $debt = Purchase::with('supplier')->find($request->debt_id);
             if (! $debt) {
+                DB::rollBack();
+
                 return redirect()->back()->withErrors('Debt not found.');
             }
 

@@ -52,10 +52,12 @@
                     <i class="ki-duotone ki-gear fs-2"></i>
                     Master Data Gaji
                 </a>
+                @can('simpan gaji')
                 <a href="{{ route('gaji.create') }}" class="btn btn-primary">
                     <i class="ki-duotone ki-plus fs-2"></i>
                     Tambah Pembayaran
                 </a>
+                @endcan
                 <!--end::Add user-->
             </div>
             <!--end::Toolbar-->

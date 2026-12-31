@@ -121,7 +121,7 @@
                 @else
                 <div class="col-md-3">
                     <input type="hidden" id="warehouseFilter" value="{{ auth()->user()->warehouse_id }}">
-                    <input type="text" class="form-control" value="{{ auth()->user()->warehouse->name }}" disabled>
+                    <input type="text" class="form-control" value="{{ auth()->user()->warehouse?->name ?? '-' }}" disabled>
                 </div>
                 <div class="col-md-3">
                     <input type="hidden" id="userFilter" value="{{ auth()->id() }}">
@@ -228,8 +228,12 @@
             </div>
         </div>
 
+        <p class="text-muted" id="userOnlyNote" style="display: none;">
+            Laporan per user berhenti di laba kotor, karena stok dan kas tidak dicatat per user.
+        </p>
+
         <!-- Stock Burden Section -->
-        <div class="income-statement-section">
+        <div class="income-statement-section branch-only">
             <div class="section-title">BEBAN STOK</div>
             <div id="stockBurdenSection">
                 <div class="financial-item">
@@ -244,7 +248,7 @@
         </div>
 
         <!-- Operating Expenses Section -->
-        <div class="income-statement-section">
+        <div class="income-statement-section branch-only">
             <div class="section-title">BEBAN OPERASIONAL</div>
             <div id="expensesSection">
                 <!-- Expenses will be populated here -->
@@ -258,7 +262,7 @@
         <!-- Other Income Section - REMOVED as per user request -->
 
         <!-- Net Income Section -->
-        <div class="income-statement-section" style="background: #2c3e50; color: white;">
+        <div class="income-statement-section branch-only" style="background: #2c3e50; color: white;">
             <div class="financial-item total-line" style="border-top: none; font-size: 1.3em;">
                 <span><strong>LABA BERSIH</strong></span>
                 <span class="currency" id="netIncome"><strong>Rp 0</strong></span>
@@ -313,7 +317,7 @@
             </div>
 
             <!-- Second Row: Stock Burden -->
-            <div class="mt-4">
+            <div class="mt-4 branch-only">
                 <div class="card">
                     <div class="card-header">
                         <h5>Detail Beban Stok per Produk</h5>
@@ -338,7 +342,7 @@
             </div>
 
             <!-- Third Row: Operating Expenses Detail -->
-            <div class="mt-4">
+            <div class="mt-4 branch-only">
                 <div class="card">
                     <div class="card-header">
                         <h5>Detail Beban Operasional</h5>
@@ -713,28 +717,10 @@
             const grossProfitClass = data.gross_profit >= 0 ? 'profit-positive' : 'profit-negative';
             $('#grossProfit').text(formatCurrency(data.gross_profit)).removeClass('profit-positive profit-negative').addClass(grossProfitClass);
 
-            // Update stock burden section
-            $('#totalStockBurden').text(formatCurrency(data.stock_burden.total_stock_burden));
-            $('#totalStockBurdenAmount').text(formatCurrency(data.stock_burden.total_stock_burden));
-
-            // Update expenses section
-            let expensesHtml = '';
-            data.operating_expenses.expenses_by_category.forEach(expense => {
-                expensesHtml += `
-                    <div class="financial-item">
-                        <span>${escapeHtml(expense.category)}</span>
-                        <span class="currency">${formatCurrency(expense.total_amount)}</span>
-                    </div>
-                `;
-            });
-            $('#expensesSection').html(expensesHtml);
-            $('#totalExpenses').text(formatCurrency(data.operating_expenses.total_operating_expenses));
-
-            // Other income section removed as per user request
-
-            // Update net income
-            const netIncomeClass = data.net_income >= 0 ? 'profit-positive' : 'profit-negative';
-            $('#netIncome').text(formatCurrency(data.net_income)).removeClass('profit-positive profit-negative').addClass(netIncomeClass);
+            // A report for one user has no stock burden, expenses or net income
+            const isUserReport = data.net_income === null;
+            $('.branch-only').toggle(!isUserReport);
+            $('#userOnlyNote').toggle(isUserReport);
 
             // Populate sales detail table with DataTables
             const salesTable = $('#salesDetailTable').DataTable();
@@ -764,6 +750,33 @@
                 ]);
             });
             cogsTable.draw();
+
+            if (isUserReport) {
+                return;
+            }
+
+            // Update stock burden section
+            $('#totalStockBurden').text(formatCurrency(data.stock_burden.total_stock_burden));
+            $('#totalStockBurdenAmount').text(formatCurrency(data.stock_burden.total_stock_burden));
+
+            // Update expenses section
+            let expensesHtml = '';
+            data.operating_expenses.expenses_by_category.forEach(expense => {
+                expensesHtml += `
+                    <div class="financial-item">
+                        <span>${escapeHtml(expense.category)}</span>
+                        <span class="currency">${formatCurrency(expense.total_amount)}</span>
+                    </div>
+                `;
+            });
+            $('#expensesSection').html(expensesHtml);
+            $('#totalExpenses').text(formatCurrency(data.operating_expenses.total_operating_expenses));
+
+            // Other income section removed as per user request
+
+            // Update net income
+            const netIncomeClass = data.net_income >= 0 ? 'profit-positive' : 'profit-negative';
+            $('#netIncome').text(formatCurrency(data.net_income)).removeClass('profit-positive profit-negative').addClass(netIncomeClass);
 
             // Populate Stock Burden detail table with DataTables
             const stockBurdenTable = $('#stockBurdenDetailTable').DataTable();
@@ -840,22 +853,30 @@
                 ['Harga Pokok Penjualan', formatCurrency(reportData.cogs_data.total_cogs)],
                 ['Total Harga Pokok Penjualan', formatCurrency(reportData.cogs_data.total_cogs)],
                 [''],
-                ['LABA KOTOR', formatCurrency(reportData.gross_profit)],
-                [''],
-                ['BEBAN STOK'],
-                ['Nilai Stok di Inventory', formatCurrency(reportData.stock_burden.total_stock_burden)],
-                ['Total Beban Stok', formatCurrency(reportData.stock_burden.total_stock_burden)],
-                [''],
-                ['BEBAN OPERASIONAL']
+                ['LABA KOTOR', formatCurrency(reportData.gross_profit)]
             ];
 
-            // Add expenses
-            reportData.operating_expenses.expenses_by_category.forEach(expense => {
-                incomeStatementData.push([expense.category, formatCurrency(expense.total_amount)]);
-            });
-            incomeStatementData.push(['Total Beban Operasional', formatCurrency(reportData.operating_expenses.total_operating_expenses)]);
-            incomeStatementData.push(['']);
-            incomeStatementData.push(['LABA BERSIH', formatCurrency(reportData.net_income)]);
+            // A report for one user has no stock burden, expenses or net income
+            const isUserReport = reportData.net_income === null;
+
+            if (!isUserReport) {
+                incomeStatementData.push(
+                    [''],
+                    ['BEBAN STOK'],
+                    ['Nilai Stok di Inventory', formatCurrency(reportData.stock_burden.total_stock_burden)],
+                    ['Total Beban Stok', formatCurrency(reportData.stock_burden.total_stock_burden)],
+                    [''],
+                    ['BEBAN OPERASIONAL']
+                );
+
+                // Add expenses
+                reportData.operating_expenses.expenses_by_category.forEach(expense => {
+                    incomeStatementData.push([expense.category, formatCurrency(expense.total_amount)]);
+                });
+                incomeStatementData.push(['Total Beban Operasional', formatCurrency(reportData.operating_expenses.total_operating_expenses)]);
+                incomeStatementData.push(['']);
+                incomeStatementData.push(['LABA BERSIH', formatCurrency(reportData.net_income)]);
+            }
 
             const ws1 = XLSX.utils.aoa_to_sheet(incomeStatementData);
             XLSX.utils.book_append_sheet(wb, ws1, 'Laporan Laba Rugi');
@@ -884,36 +905,38 @@
             const ws3 = XLSX.utils.aoa_to_sheet(cogsData);
             XLSX.utils.book_append_sheet(wb, ws3, 'Detail HPP');
 
-            // Stock Burden Detail Sheet
-            const stockBurdenData = [
-                ['Detail Beban Stok per Produk'],
-                ['No', 'Produk', 'Qty Stok (Eceran)', 'Harga Modal', 'Total Beban Stok']
-            ];
-            reportData.stock_burden.stock_burden_by_product.forEach((product, index) => {
-                stockBurdenData.push([index + 1, product.product_name, product.total_quantity, formatCurrency(product.cost_price), formatCurrency(product.total_burden)]);
-            });
+            if (!isUserReport) {
+                // Stock Burden Detail Sheet
+                const stockBurdenData = [
+                    ['Detail Beban Stok per Produk'],
+                    ['No', 'Produk', 'Qty Stok (Eceran)', 'Harga Modal', 'Total Beban Stok']
+                ];
+                reportData.stock_burden.stock_burden_by_product.forEach((product, index) => {
+                    stockBurdenData.push([index + 1, product.product_name, product.total_quantity, formatCurrency(product.cost_price), formatCurrency(product.total_burden)]);
+                });
 
-            const ws4 = XLSX.utils.aoa_to_sheet(stockBurdenData);
-            XLSX.utils.book_append_sheet(wb, ws4, 'Detail Beban Stok');
+                const ws4 = XLSX.utils.aoa_to_sheet(stockBurdenData);
+                XLSX.utils.book_append_sheet(wb, ws4, 'Detail Beban Stok');
 
-            // Operating Expenses Detail Sheet
-            const operatingExpensesData = [
-                ['Detail Beban Operasional'],
-                ['No', 'Tanggal', 'Invoice', 'Deskripsi', 'Kategori', 'Jumlah']
-            ];
-            reportData.operating_expenses.expense_details.forEach((expense, index) => {
-                operatingExpensesData.push([
-                    index + 1,
-                    new Date(expense.date).toLocaleDateString('id-ID'),
-                    expense.invoice || '-',
-                    expense.description || '-',
-                    expense.category,
-                    formatCurrency(expense.amount)
-                ]);
-            });
+                // Operating Expenses Detail Sheet
+                const operatingExpensesData = [
+                    ['Detail Beban Operasional'],
+                    ['No', 'Tanggal', 'Invoice', 'Deskripsi', 'Kategori', 'Jumlah']
+                ];
+                reportData.operating_expenses.expense_details.forEach((expense, index) => {
+                    operatingExpensesData.push([
+                        index + 1,
+                        new Date(expense.date).toLocaleDateString('id-ID'),
+                        expense.invoice || '-',
+                        expense.description || '-',
+                        expense.category,
+                        formatCurrency(expense.amount)
+                    ]);
+                });
 
-            const ws5 = XLSX.utils.aoa_to_sheet(operatingExpensesData);
-            XLSX.utils.book_append_sheet(wb, ws5, 'Detail Beban Operasional');
+                const ws5 = XLSX.utils.aoa_to_sheet(operatingExpensesData);
+                XLSX.utils.book_append_sheet(wb, ws5, 'Detail Beban Operasional');
+            }
 
             // Export
             const filename = `Laporan_Laba_Rugi_${$('#fromDateFilter').val()}_${$('#toDateFilter').val()}.xlsx`;

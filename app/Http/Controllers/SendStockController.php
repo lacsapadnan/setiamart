@@ -72,6 +72,8 @@ class SendStockController extends Controller
             $carts = SendStockCart::with('product')->where('user_id', $user->id)->get();
 
             if ($carts->isEmpty()) {
+                DB::rollBack();
+
                 return redirect()->back()->with('error', 'Keranjang kosong. Tambahkan produk terlebih dahulu.');
             }
 
@@ -461,7 +463,7 @@ class SendStockController extends Controller
 
     public function print($id)
     {
-        $sendStock = SendStock::with('fromWarehouse', 'toWarehouse')->where('id', $id)->first();
+        $sendStock = SendStock::with('fromWarehouse', 'toWarehouse')->findOrFail($id);
         $sendStockDetail = SendStockDetail::with('product', 'unit')->where('send_stock_id', $id)->get();
         $sendStockNumber = $sendStock->send_stock_number; // Use stored number instead of generating
         $totalQuantity = 0;

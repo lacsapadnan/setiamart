@@ -44,9 +44,11 @@
                 <i class="ki-duotone ki-exit-down fs-2"><span class="path1"></span><span class="path2"></span></i>
                 Export Data
             </button>
+            @can('simpan kas')
             <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#kt_modal_1">
                 Tambah Data
             </button>
+            @endcan
             <!--begin::Menu-->
             <div id="kt_datatable_example_export_menu"
                 class="py-4 menu menu-sub menu-sub-dropdown menu-column menu-rounded menu-gray-600 menu-state-bg-light-primary fw-semibold fs-7 w-200px"
@@ -454,6 +456,8 @@
 
                     // Show modal
                     $('#kt_modal_1').modal('show');
+                }).fail(function(xhr) {
+                    showAjaxError(xhr, 'Gagal memuat data kas. Coba lagi.');
                 });
             });
 

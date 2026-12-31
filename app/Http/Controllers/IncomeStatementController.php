@@ -12,6 +12,7 @@ use App\Models\SellRetur;
 use App\Models\SellReturDetail;
 use App\Models\User;
 use App\Models\Warehouse;
+use App\Services\CostPriceService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -134,7 +135,7 @@ class IncomeStatementController extends Controller
 
             // Fix: Properly calculate gross profit by subtracting COGS from revenue
             $grossProfit = $totalRevenue - abs($totalCogs);
-            $netIncome = $grossProfit - $totalStockBurden - $totalOperatingExpenses + $totalOtherIncome;
+            $netIncome = $user_id ? null : $grossProfit - $totalStockBurden - $totalOperatingExpenses + $totalOtherIncome;
 
             $warehouseName = $warehouse ? $warehouse->name : ($all_branches ? 'Semua Cabang' : 'Semua Gudang');
 
@@ -181,8 +182,9 @@ class IncomeStatementController extends Controller
             // Optimize by running calculations in sequence but with optimized queries
             $salesData = $this->calculateSalesRevenueOptimized($fromDate, $endDate, $warehouse_id, $user_id, $all_branches);
             $cogsData = $this->calculateCostOfGoodsSoldOptimized($fromDate, $endDate, $warehouse_id, $user_id, $warehouse, $all_branches);
-            $stockBurden = $this->calculateStockBurden($warehouse_id, $user_id, $warehouse, $all_branches);
-            $operatingExpenses = $this->calculateOperatingExpensesOptimized($fromDate, $endDate, $warehouse_id, $user_id, $all_branches);
+            // Stock and cash expenses belong to the whole branch, so a report for one user stops at gross profit.
+            $stockBurden = $user_id ? null : $this->calculateStockBurden($warehouse_id, $user_id, $warehouse, $all_branches);
+            $operatingExpenses = $user_id ? null : $this->calculateOperatingExpensesOptimized($fromDate, $endDate, $warehouse_id, $user_id, $all_branches);
             $otherIncome = $this->calculateOtherIncomeOptimized($fromDate, $endDate, $warehouse_id, $user_id, $all_branches);
 
             return [
@@ -258,14 +260,8 @@ class IncomeStatementController extends Controller
     private function calculateCostOfGoodsSoldOptimized($fromDate, $endDate, $warehouse_id, $user_id, $warehouse, $all_branches = false)
     {
         try {
-            // Same unit rules as convertToEceran(): an empty conversion counts as 1, quantities <= 0 as 0.
-            $eceran = 'CASE WHEN sd.quantity <= 0 THEN 0
-                WHEN sd.unit_id = p.unit_dus THEN sd.quantity * CASE WHEN p.dus_to_eceran > 0 THEN p.dus_to_eceran ELSE 1 END
-                WHEN sd.unit_id = p.unit_pak THEN sd.quantity * CASE WHEN p.pak_to_eceran > 0 THEN p.pak_to_eceran ELSE 1 END
-                ELSE sd.quantity END';
-            $costPrice = 'CASE WHEN w.isOutOfTown = 1
-                THEN COALESCE(p.lastest_price_eceran_out_of_town, p.lastest_price_eceran, 0)
-                ELSE COALESCE(p.lastest_price_eceran, 0) END';
+            $eceran = CostPriceService::ECERAN_SQL;
+            $costPrice = CostPriceService::COST_SQL;
 
             $rows = DB::table('sells as s')
                 ->join('sell_details as sd', 's.id', '=', 'sd.sell_id')

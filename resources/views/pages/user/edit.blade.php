@@ -37,7 +37,7 @@
         <label class="form-label" for="role">Role</label>
         <select name="role" class="form-select" aria-label="Select example">
             @forelse ($roles as $role)
-            <option value="{{ $role->id }}" {{ $user->roles->first()->id == $role->id ? 'selected' : '' }}>{{
+            <option value="{{ $role->id }}" {{ $user->roles->first()?->id == $role->id ? 'selected' : '' }}>{{
                 $role->name }}</option>
             @empty
             <option value="">Tidak ada role</option>

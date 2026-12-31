@@ -58,7 +58,7 @@
                                         @endforeach
                                     @else
                                         <option value="{{ auth()->user()->warehouse_id }}" selected>
-                                            {{ auth()->user()->warehouse->name }}
+                                            {{ auth()->user()->warehouse?->name ?? '-' }}
                                         </option>
                                     @endif
                                 </select>

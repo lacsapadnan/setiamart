@@ -33,7 +33,7 @@
             <div class="ms-2">
                 <input type="text" id="warehouseFilter" class="form-control" value="{{ auth()->user()->warehouse_id }}"
                     disabled hidden>
-                <input type="text" class="form-control" value="{{ auth()->user()->warehouse->name }}" disabled>
+                <input type="text" class="form-control" value="{{ auth()->user()->warehouse?->name ?? '-' }}" disabled>
             </div>
             @endrole
             @role('master')
@@ -66,9 +66,11 @@
                 <i class="ki-duotone ki-exit-down fs-2"><span class="path1"></span><span class="path2"></span></i>
                 Export Data
             </button>
+            @can('simpan retur')
             <a href="{{ route('penjualan-retur.create') }}" type="button" class="btn btn-primary">
                 Tambah retur
             </a>
+            @endcan
             <!--begin::Menu-->
             <div id="kt_datatable_example_export_menu"
                 class="py-4 menu menu-sub menu-sub-dropdown menu-column menu-rounded menu-gray-600 menu-state-bg-light-primary fw-semibold fs-7 w-200px"
@@ -369,8 +371,8 @@
                     // Open the modal
                     $('#kt_modal_1').modal('show');
                 },
-                error: function(xhr, status, error) {
-                    console.error(error); // Handle the error appropriately
+                error: function(xhr) {
+                    showAjaxError(xhr, 'Gagal memuat detail retur. Coba lagi.');
                 }
                         });
         }

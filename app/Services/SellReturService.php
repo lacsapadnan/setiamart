@@ -230,7 +230,7 @@ class SellReturService
 
             // Check permissions - only master or return creator can delete
             $userRoles = auth()->user()->getRoleNames();
-            if ($userRoles[0] !== 'master' && $sellRetur->user_id !== auth()->id()) {
+            if ($userRoles->first() !== 'master' && $sellRetur->user_id !== auth()->id()) {
                 return ['ok' => false, 'error' => 'Anda tidak memiliki izin untuk menghapus retur ini'];
             }
 

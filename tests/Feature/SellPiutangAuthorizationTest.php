@@ -61,6 +61,46 @@ class SellPiutangAuthorizationTest extends TestCase
         $response->assertSessionMissing('piutang_authorization');
     }
 
+    public function test_authorization_follows_the_users_own_permission_not_the_role(): void
+    {
+        [$cashier, $master, $warehouse] = $this->createUsersAndWarehouse();
+        $new = fn (string $name, string $role) => User::factory()->create([
+            'name' => $name,
+            'warehouse_id' => $warehouse->id,
+            'password' => bcrypt('password'),
+        ])->assignRole($role);
+
+        $permitted = $this->allow($new('Kasir Berwenang', 'kasir'), 'otorisasi piutang');
+        $plainMaster = $new('Master Tanpa Izin', 'master');
+        Role::create(['name' => 'admin', 'guard_name' => 'web'])->givePermissionTo('otorisasi piutang');
+        $viaRole = $new('Admin Lewat Role', 'admin');
+
+        $this->createNavbarPermissions();
+        $this->actingAs($cashier);
+        $this->assertEqualsCanonicalizing(
+            [$master->id, $permitted->id],
+            $this->get(route('penjualan.create'))->assertOk()->viewData('authorizers')->modelKeys()
+        );
+
+        foreach ([[$plainMaster, 'failed'], [$viaRole, 'failed'], [$permitted, 'success']] as [$user, $status]) {
+            $this->postJson(route('validate-master-password'), ['user_id' => $user->id, 'password' => 'password'])
+                ->assertOk()->assertJsonPath('status', $status);
+        }
+        $this->assertSame($permitted->id, session('piutang_authorized_by'));
+    }
+
+    public function test_migration_grants_the_permission_to_current_master_users_only(): void
+    {
+        [$cashier, $master] = $this->createUsersAndWarehouse();
+        $migration = require database_path('migrations/2026_12_31_000001_add_piutang_authorization_permission.php');
+
+        $migration->down();
+        $this->assertSame(0, User::canAuthorizePiutang()->count());
+
+        $migration->up();
+        $this->assertSame([$master->id], User::canAuthorizePiutang()->pluck('id')->all());
+    }
+
     public function test_validate_master_password_fails_with_wrong_password(): void
     {
         [$cashier, $master, $warehouse] = $this->createUsersAndWarehouse();
@@ -235,6 +275,7 @@ class SellPiutangAuthorizationTest extends TestCase
             'password' => bcrypt('password'),
         ]);
         $master->assignRole('master');
+        $this->allow($master, 'otorisasi piutang');
 
         return [$cashier, $master, $warehouse];
     }

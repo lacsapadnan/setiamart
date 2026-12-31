@@ -33,7 +33,7 @@
             <div class="ms-2">
                 <input type="text" id="warehouseFilter" class="form-control" value="{{ auth()->user()->warehouse_id }}"
                     disabled hidden>
-                <input type="text" class="form-control" value="{{ auth()->user()->warehouse->name }}" disabled>
+                <input type="text" class="form-control" value="{{ auth()->user()->warehouse?->name ?? '-' }}" disabled>
             </div>
             @endrole
             @role('master')
@@ -358,8 +358,8 @@
                     // Open the modal
                     $('#kt_modal_1').modal('show');
                 },
-                error: function(xhr, status, error) {
-                    console.error(error); // Handle the error appropriately
+                error: function(xhr) {
+                    showAjaxError(xhr, 'Gagal memuat detail retur. Coba lagi.');
                 }
             });
         }

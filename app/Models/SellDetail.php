@@ -15,6 +15,7 @@ class SellDetail extends Model
         'quantity',
         'price',
         'diskon',
+        'cost_price',
     ];
 
     public function sell()

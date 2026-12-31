@@ -141,12 +141,14 @@
                             "data": "id",
                             "render": function(data, type, row) {
                                 return `
+                                @canany(['simpan penjualan', 'update penjualan'])
                                 <a href="/penjualan-draft/${data}" class="btn btn-sm btn-primary">Lanjutkan Transaksi</a>
                                 <form action="/penjualan-draft/${data}" method="POST" class="d-inline">
                                     @method('delete')
                                     @csrf
                                     <button type="submit" class="btn btn-sm btn-danger">Hapus</button>
                                 </form>
+                                @endcanany
                                 `;
                             }
                         },

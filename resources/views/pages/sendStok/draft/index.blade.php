@@ -119,6 +119,7 @@
                         actions += '<button type="button" class="btn btn-sm btn-info btn-detail" data-id="' + row.id + '">';
                         actions += '<i class="fas fa-eye"></i> Detail</button>';
 
+                        @canany(['simpan pindah stok', 'update pindah stok'])
                         actions += '<a href="{{ url("pindah-stok-draft") }}/' + row.id + '/edit" class="btn btn-sm btn-warning">';
                         actions += '<i class="fas fa-edit"></i> Edit</a>';
 
@@ -133,6 +134,7 @@
                         actions += '<button type="button" class="btn btn-sm btn-danger btn-delete" data-id="' + row.id + '">';
                         actions += '<i class="fas fa-trash"></i> Hapus</button>';
                         actions += '</form>';
+                        @endcanany
 
                         actions += '</div>';
                         return actions;

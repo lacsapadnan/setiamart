@@ -43,17 +43,17 @@ class SellController extends Controller
      */
     public function index()
     {
-        $masters = User::role('master')->get();
+        $authorizers = User::canAuthorizePiutang()->get();
         $warehouses = Warehouse::all();
         $users = User::all();
 
-        return view('pages.sell.index', compact('masters', 'warehouses', 'users'));
+        return view('pages.sell.index', compact('authorizers', 'warehouses', 'users'));
     }
 
     public function data(Request $request)
     {
         $user = auth()->user();
-        $isMaster = $user->getRoleNames()[0] === 'master';
+        $isMaster = $user->getRoleNames()->first() === 'master';
 
         return $this->queryService->data(
             [
@@ -91,9 +91,9 @@ class SellController extends Controller
         foreach ($cart as $c) {
             $subtotal += ($c->price * $c->quantity) - $c->diskon;
         }
-        $masters = User::role('master')->get();
+        $authorizers = User::canAuthorizePiutang()->get();
 
-        return view('pages.sell.create', compact('inventories', 'products', 'cart', 'subtotal', 'customers', 'orderNumber', 'masters'));
+        return view('pages.sell.create', compact('inventories', 'products', 'cart', 'subtotal', 'customers', 'orderNumber', 'authorizers'));
     }
 
     /**
@@ -225,7 +225,7 @@ class SellController extends Controller
             ], 429);
         }
 
-        $user = User::role('master')
+        $user = User::canAuthorizePiutang()
             ->where('id', $request->user_id)
             ->first();
 
@@ -262,7 +262,7 @@ class SellController extends Controller
         ]);
 
         // Apply warehouse filter for non-master users
-        if ($userRoles[0] != 'master') {
+        if ($userRoles->first() != 'master') {
             $query->where('warehouse_id', auth()->user()->warehouse_id);
         }
 
@@ -391,7 +391,7 @@ class SellController extends Controller
 
     public function print($id)
     {
-        $sell = Sell::with('warehouse', 'customer', 'cashier')->find($id);
+        $sell = Sell::with('warehouse', 'customer', 'cashier')->findOrFail($id);
         $details = SellDetail::with('product', 'unit')->where('sell_id', $id)->get();
 
         // Get return data for this sale
@@ -447,7 +447,7 @@ class SellController extends Controller
     public function dataCredit(Request $request)
     {
         $user = auth()->user();
-        $isMaster = $user->getRoleNames()[0] == 'master';
+        $isMaster = $user->getRoleNames()->first() == 'master';
 
         return response()->json($this->queryService->dataCredit(
             [
@@ -492,7 +492,7 @@ class SellController extends Controller
     public function exportExcel(Request $request)
     {
         $role = auth()->user()->getRoleNames();
-        $isMaster = isset($role[0]) && $role[0] === 'master';
+        $isMaster = $role->first() === 'master';
 
         // Handle search parameter - can be string or object with value
         $search = $request->input('search');

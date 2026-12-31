@@ -26,10 +26,12 @@
             <!--begin::Toolbar-->
             <div class="d-flex justify-content-end" data-kt-user-table-toolbar="base">
                 <!--begin::Add user-->
+                @can('simpan gaji')
                 <a href="{{ route('salary-settings.create') }}" class="btn btn-primary">
                     <i class="ki-duotone ki-plus fs-2"></i>
                     Tambah Data Gaji
                 </a>
+                @endcan
                 <!--end::Add user-->
             </div>
             <!--end::Toolbar-->

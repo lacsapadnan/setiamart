@@ -34,7 +34,7 @@
             <div class="ms-2">
                 <input type="text" id="warehouseFilter" class="form-control" value="{{ auth()->user()->warehouse_id }}"
                     disabled hidden>
-                <input type="text" class="form-control" value="{{ auth()->user()->warehouse->name }}" disabled>
+                <input type="text" class="form-control" value="{{ auth()->user()->warehouse?->name ?? '-' }}" disabled>
             </div>
             @endrole
             @role('master')
@@ -659,7 +659,7 @@
                         window.open(url, '_blank');
                     } else {
                         // Password is incorrect, show an error message
-                        alert('Invalid Master User Password. Please try again.');
+                        alert('User atau password otorisasi salah. Silakan coba lagi.');
                     }
                 },
                 error: function(error) {

@@ -39,7 +39,7 @@ class SellReturController extends Controller
     public function data(Request $request)
     {
         $user = auth()->user();
-        $isMaster = $user->getRoleNames()[0] == 'master';
+        $isMaster = $user->getRoleNames()->first() == 'master';
 
         return response()->json($this->queryService->data(
             [
@@ -57,7 +57,7 @@ class SellReturController extends Controller
     public function dataBySaleId(int|string $saleId)
     {
         $user = auth()->user();
-        $isMaster = $user->getRoleNames()[0] == 'master';
+        $isMaster = $user->getRoleNames()->first() == 'master';
 
         return response()->json($this->queryService->dataBySaleId(
             $saleId,
@@ -74,7 +74,7 @@ class SellReturController extends Controller
     public function dataSell(Request $request)
     {
         $user = auth()->user();
-        $isMaster = $user->getRoleNames()[0] == 'master';
+        $isMaster = $user->getRoleNames()->first() == 'master';
 
         return $this->queryService->dataSell(
             [
@@ -96,7 +96,7 @@ class SellReturController extends Controller
         $masters = User::role('master')->get();
         $warehouses = Warehouse::all();
         $role = auth()->user()->getRoleNames();
-        if ($role[0] == 'master') {
+        if ($role->first() == 'master') {
             $users = User::all();
         } else {
             $users = User::where('warehouse_id', auth()->user()->warehouse_id)->get();
@@ -110,6 +110,8 @@ class SellReturController extends Controller
      */
     public function store(Request $request)
     {
+        $request->validate(['sell_id' => 'required'], ['sell_id.required' => 'Data penjualan tidak ditemukan']);
+
         $result = $this->sellReturService->store($request->sell_id);
 
         if (! $result['ok']) {
@@ -121,6 +123,14 @@ class SellReturController extends Controller
 
     public function konfirmReturn(Request $request)
     {
+        $request->validate([
+            'sell_id' => 'required',
+            'selectedIds' => 'required|array',
+        ], [
+            'sell_id.required' => 'Data penjualan tidak ditemukan',
+            'selectedIds.required' => 'Pilih minimal satu retur',
+        ]);
+
         $result = $this->sellReturService->konfirmReturn(
             $request->sell_id,
             $request->input('selectedIds', [])
@@ -240,7 +250,8 @@ class SellReturController extends Controller
 
     public function print(int|string $id)
     {
-        $sellRetur = SellRetur::with('sell.customer', 'sell.details', 'warehouse', 'user')->where('id', $id)->first();
+        $sellRetur = SellRetur::with('sell.customer', 'sell.details', 'warehouse', 'user')->findOrFail($id);
+        abort_unless($sellRetur->sell, 404); // the sale itself may have been deleted
         $sellReturDetail = SellReturDetail::with('sellRetur.sell.details', 'product', 'unit')->where('sell_retur_id', $id)->get();
         $returNumber = 'PJR-'.now()->format('Ymd').'-'.str_pad($sellRetur->id, 4, '0', STR_PAD_LEFT);
 
