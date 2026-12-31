@@ -599,7 +599,7 @@
         });
 
         if (totalPayment < grandTotal) {
-            // Partial payment will result in piutang — always require master authorization
+            // Partial payment will result in piutang — always require authorization
             hideLoading();
             $('#passwordModal').modal('show');
             submitButtons.forEach(button => {
@@ -639,7 +639,7 @@
                 } else {
                     // Password is incorrect, show an error message
                     hideLoading();
-                    alert('Invalid Master User Password. Please try again.');
+                    alert('User atau password otorisasi salah. Silakan coba lagi.');
                     // Re-enable submit button
                     document.querySelector('#passwordModal button[type="button"]').disabled = false;
                 }

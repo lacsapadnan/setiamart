@@ -125,6 +125,7 @@ class RouteAuthorizationTest extends TestCase
 
     public function test_master_password_guesses_are_limited_per_user(): void
     {
+        $this->allow($this->master, 'otorisasi piutang');
         $this->actingAs($this->allow($this->cashier, 'simpan penjualan'));
         $guess = fn (string $password) => $this->postJson(route('validate-master-password'), ['user_id' => $this->master->id, 'password' => $password]);
 
@@ -284,14 +285,6 @@ class RouteAuthorizationTest extends TestCase
         $this->assertEqualsCanonicalizing(['baca hutang', 'bayar hutang'], $this->cashier->fresh()->getAllPermissions()->pluck('name')->all());
         $this->assertEqualsCanonicalizing(['baca piutang', 'bayar piutang'], $this->master->fresh()->getAllPermissions()->pluck('name')->all());
         $this->assertTrue(Permission::where('name', 'backup database')->exists());
-    }
-
-    private function createNavbarPermissions(): void
-    {
-        // The navbar looks these up by name and fails when they do not exist.
-        foreach (['baca absensi', 'baca gaji', 'baca hutang', 'baca inventory', 'baca pembelian', 'baca penjualan', 'baca piutang', 'baca retur', 'hapus gaji', 'kelola absensi', 'simpan gaji', 'update gaji'] as $permission) {
-            Permission::firstOrCreate(['name' => $permission, 'guard_name' => 'web']);
-        }
     }
 
     private function warehouse(string $name): Warehouse

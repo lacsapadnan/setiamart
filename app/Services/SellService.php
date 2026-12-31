@@ -75,7 +75,7 @@ class SellService
             if (! $authorizedAt || now()->timestamp - $authorizedAt > 300) {
                 return [
                     'ok' => false,
-                    'error' => 'Transaksi piutang memerlukan otorisasi password user master.',
+                    'error' => 'Transaksi piutang memerlukan otorisasi password user yang berwenang.',
                     'with_input' => true,
                 ];
             }

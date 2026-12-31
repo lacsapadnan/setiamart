@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -48,6 +49,12 @@ class User extends Authenticatable
         'email_verified_at' => 'datetime',
         'password' => 'hashed',
     ];
+
+    /** Users whose password can authorize a piutang sale. Direct grants only: a role never gives this. */
+    public function scopeCanAuthorizePiutang(Builder $query): void
+    {
+        $query->whereHas('permissions', fn (Builder $q) => $q->where('name', 'otorisasi piutang'));
+    }
 
     public function warehouse()
     {
