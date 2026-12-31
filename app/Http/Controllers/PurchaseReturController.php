@@ -52,7 +52,7 @@ class PurchaseReturController extends Controller
             $toDate = $defaultDate;
         }
 
-        if ($role[0] == 'master') {
+        if ($role->first() == 'master') {
             $retur = PurchaseRetur::with('purchase.supplier', 'warehouse', 'details', 'user')
                 ->orderBy('id', 'desc');
         } else {
@@ -89,7 +89,7 @@ class PurchaseReturController extends Controller
         $query->whereHas('purchaseRetur', function ($q) use ($purchaseId) {
             $q->where('purchase_id', $purchaseId);
         });
-        if ($userRoles[0] != 'master') {
+        if ($userRoles->first() != 'master') {
             $query->whereHas('purchaseRetur', function ($q) {
                 $q->where('warehouse_id', auth()->user()->warehouse_id);
             });
@@ -128,7 +128,7 @@ class PurchaseReturController extends Controller
             $toDate = $defaultDate;
         }
 
-        if ($role[0] == 'master') {
+        if ($role->first() == 'master') {
             $purchases = Purchase::with('details.product.unit_dus', 'details.product.unit_pak', 'details.product.unit_eceran', 'warehouse', 'supplier')
                 ->orderBy('id', 'desc');
         } else {
@@ -165,7 +165,7 @@ class PurchaseReturController extends Controller
         $masters = User::role('master')->get();
         $warehouses = Warehouse::all();
         $role = auth()->user()->getRoleNames();
-        if ($role[0] == 'master') {
+        if ($role->first() == 'master') {
             $users = User::all();
         } else {
             $users = User::where('warehouse_id', auth()->user()->warehouse_id)->get();
@@ -271,6 +271,15 @@ class PurchaseReturController extends Controller
 
     public function konfirmReturnPembelian(Request $request)
     {
+        $request->validate([
+            'purchase_id' => 'required|exists:purchases,id',
+            'selectedIds' => 'required|array',
+        ], [
+            'purchase_id.required' => 'Data pembelian tidak ditemukan',
+            'purchase_id.exists' => 'Data pembelian tidak ditemukan',
+            'selectedIds.required' => 'Pilih minimal satu retur',
+        ]);
+
         $selectedIds = $request->input('selectedIds');
         $totalPrice = 0;
         foreach ($selectedIds as $selectedId) {
@@ -407,11 +416,16 @@ class PurchaseReturController extends Controller
             DB::beginTransaction();
 
             // Find the purchase return record
-            $purchaseRetur = PurchaseRetur::with(['details.product', 'purchase'])->findOrFail($id);
+            $purchaseRetur = PurchaseRetur::with(['details.product', 'purchase'])->find($id);
+            if (! $purchaseRetur) {
+                DB::rollBack();
+
+                return response()->json(['error' => true, 'message' => 'Data retur tidak ditemukan.'], 404);
+            }
 
             // Check authorization - only creator or master can delete
             $userRoles = auth()->user()->getRoleNames();
-            if ($userRoles[0] !== 'master' && $purchaseRetur->user_id !== auth()->id()) {
+            if ($userRoles->first() !== 'master' && $purchaseRetur->user_id !== auth()->id()) {
                 return response()->json([
                     'error' => 'Unauthorized to delete this return',
                 ], 403);
@@ -517,16 +531,19 @@ class PurchaseReturController extends Controller
             ]);
         } catch (\Exception $e) {
             DB::rollback();
+            report($e);
 
             return response()->json([
                 'error' => true,
-                'message' => 'Gagal menghapus return: '.$e->getMessage(),
+                'message' => 'Gagal menghapus retur.',
             ], 500);
         }
     }
 
     public function addCart(Request $request)
     {
+        $request->validate(['input_requests' => 'required|array'], ['input_requests.required' => 'Tidak ada barang yang dipilih']);
+
         $userId = auth()->id();
         $inputRequests = $request->input_requests;
 
@@ -655,8 +672,7 @@ class PurchaseReturController extends Controller
 
     public function destroyCart($id)
     {
-        $returCart = PurchaseReturCart::find($id);
-        $returCart->delete();
+        PurchaseReturCart::find($id)?->delete(); // already gone (double click, old tab) is fine
 
         return redirect()->back();
     }
@@ -709,6 +725,7 @@ class PurchaseReturController extends Controller
     public function print($id)
     {
         $purchaseRetur = PurchaseRetur::with('purchase.supplier', 'purchase.details', 'warehouse', 'details', 'user')->findOrFail($id);
+        abort_unless($purchaseRetur->purchase, 404); // the purchase itself may have been deleted
         $purchaseReturDetail = PurchaseReturDetail::with('product', 'unit')->where('purchase_retur_id', $id)->get();
         $returNumber = 'PBR-'.date('Ymd').'-'.str_pad(PurchaseRetur::count() + 1, 4, '0', STR_PAD_LEFT);
         $totalQuantity = $purchaseReturDetail->count();

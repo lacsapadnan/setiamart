@@ -53,7 +53,7 @@ class SellController extends Controller
     public function data(Request $request)
     {
         $user = auth()->user();
-        $isMaster = $user->getRoleNames()[0] === 'master';
+        $isMaster = $user->getRoleNames()->first() === 'master';
 
         return $this->queryService->data(
             [
@@ -262,7 +262,7 @@ class SellController extends Controller
         ]);
 
         // Apply warehouse filter for non-master users
-        if ($userRoles[0] != 'master') {
+        if ($userRoles->first() != 'master') {
             $query->where('warehouse_id', auth()->user()->warehouse_id);
         }
 
@@ -391,7 +391,7 @@ class SellController extends Controller
 
     public function print($id)
     {
-        $sell = Sell::with('warehouse', 'customer', 'cashier')->find($id);
+        $sell = Sell::with('warehouse', 'customer', 'cashier')->findOrFail($id);
         $details = SellDetail::with('product', 'unit')->where('sell_id', $id)->get();
 
         // Get return data for this sale
@@ -447,7 +447,7 @@ class SellController extends Controller
     public function dataCredit(Request $request)
     {
         $user = auth()->user();
-        $isMaster = $user->getRoleNames()[0] == 'master';
+        $isMaster = $user->getRoleNames()->first() == 'master';
 
         return response()->json($this->queryService->dataCredit(
             [
@@ -492,7 +492,7 @@ class SellController extends Controller
     public function exportExcel(Request $request)
     {
         $role = auth()->user()->getRoleNames();
-        $isMaster = isset($role[0]) && $role[0] === 'master';
+        $isMaster = $role->first() === 'master';
 
         // Handle search parameter - can be string or object with value
         $search = $request->input('search');

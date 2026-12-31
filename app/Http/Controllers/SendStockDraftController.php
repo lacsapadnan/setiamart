@@ -41,7 +41,7 @@ class SendStockDraftController extends Controller
             $userRoles = auth()->user()->getRoleNames();
             $query = SendStock::with(['fromWarehouse', 'toWarehouse', 'user'])->draft();
 
-            if ($userRoles[0] !== 'master') {
+            if ($userRoles->first() !== 'master') {
                 $query->where('from_warehouse', auth()->user()->warehouse_id);
             }
 
@@ -50,18 +50,18 @@ class SendStockDraftController extends Controller
             // Log for debugging
             Log::info('Draft Send Stock Data', [
                 'count' => $sendStokDrafts->count(),
-                'user_role' => $userRoles[0],
+                'user_role' => $userRoles->first(),
                 'user_warehouse' => auth()->user()->warehouse_id,
                 'data' => $sendStokDrafts->toArray(),
             ]);
 
             return response()->json($sendStokDrafts);
         } catch (\Exception $e) {
-            Log::error('Error fetching draft send stock data: '.$e->getMessage());
+            report($e);
 
             return response()->json([
                 'error' => true,
-                'message' => $e->getMessage(),
+                'message' => 'Gagal memuat draft pindah stok.',
             ], 500);
         }
     }
@@ -169,7 +169,11 @@ class SendStockDraftController extends Controller
     public function destroy(string $id)
     {
         try {
-            $sendStock = SendStock::findOrFail($id);
+            $sendStock = SendStock::find($id);
+
+            if (! $sendStock) {
+                return redirect()->route('pindah-stok-draft.index')->with('error', 'Draft tidak ditemukan.');
+            }
 
             if ($sendStock->status !== 'draft') {
                 return redirect()->route('pindah-stok-draft.index')->with('error', 'Hanya draft yang dapat dihapus.');
@@ -183,7 +187,9 @@ class SendStockDraftController extends Controller
 
             return redirect()->route('pindah-stok-draft.index')->with('success', 'Draft berhasil dihapus.');
         } catch (\Exception $e) {
-            return redirect()->route('pindah-stok-draft.index')->with('error', 'Terjadi kesalahan: '.$e->getMessage());
+            report($e);
+
+            return redirect()->route('pindah-stok-draft.index')->with('error', 'Gagal menghapus draft.');
         }
     }
 
@@ -193,7 +199,11 @@ class SendStockDraftController extends Controller
     public function complete(string $id)
     {
         try {
-            $sendStock = SendStock::findOrFail($id);
+            $sendStock = SendStock::find($id);
+
+            if (! $sendStock) {
+                return redirect()->route('pindah-stok-draft.index')->with('error', 'Draft tidak ditemukan.');
+            }
 
             if ($sendStock->status !== 'draft') {
                 return redirect()->route('pindah-stok-draft.index')->with('error', 'Hanya draft yang dapat diselesaikan.');
@@ -269,7 +279,9 @@ class SendStockDraftController extends Controller
 
             return redirect()->route('pindah-stok-draft.index')->with('success', 'Draft berhasil diselesaikan dan stok telah dipindahkan.');
         } catch (\Exception $e) {
-            return redirect()->route('pindah-stok-draft.index')->with('error', 'Terjadi kesalahan: '.$e->getMessage());
+            report($e);
+
+            return redirect()->route('pindah-stok-draft.index')->with('error', 'Gagal menyelesaikan draft.');
         }
     }
 

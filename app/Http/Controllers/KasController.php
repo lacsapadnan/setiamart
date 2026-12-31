@@ -64,7 +64,7 @@ class KasController extends Controller
         $userRoles = auth()->user()->getRoleNames();
         $query = Kas::with(['kas_income_item', 'kas_expense_item', 'warehouse']);
 
-        if ($userRoles[0] !== 'master') {
+        if ($userRoles->first() !== 'master') {
             $query->where('warehouse_id', auth()->user()->warehouse_id);
         }
         $query->orderByDesc('id');
@@ -86,7 +86,7 @@ class KasController extends Controller
     /**
      * Store a newly created resource in storage.
      */
-    public function store(Request $request)
+    public function store(KasRequest $request)
     {
         $kasIncomeItemId = null;
         $kasExpenseItemId = null;
@@ -156,7 +156,7 @@ class KasController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, string $id)
+    public function update(KasRequest $request, string $id)
     {
         $kas = Kas::findOrFail($id);
 

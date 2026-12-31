@@ -109,7 +109,11 @@ class ActivityLogController extends Controller
     public function destroy($id)
     {
         try {
-            $activity = Activity::findOrFail($id);
+            $activity = Activity::find($id);
+            if (! $activity) {
+                return response()->json(['success' => false, 'message' => 'Log aktivitas tidak ditemukan.'], 404);
+            }
+
             $activity->delete();
 
             return response()->json([
@@ -117,9 +121,11 @@ class ActivityLogController extends Controller
                 'message' => 'Activity log deleted successfully'
             ]);
         } catch (\Exception $e) {
+            report($e);
+
             return response()->json([
                 'success' => false,
-                'message' => 'Failed to delete activity log: ' . $e->getMessage()
+                'message' => 'Gagal menghapus log aktivitas.'
             ], 500);
         }
     }

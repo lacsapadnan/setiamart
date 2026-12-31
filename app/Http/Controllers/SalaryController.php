@@ -83,7 +83,7 @@ class SalaryController extends Controller
      */
     public function create()
     {
-        $employees = Employee::active()->with('user')->orderBy('name')->get();
+        $employees = Employee::active()->orderBy('name')->get();
         $warehouses = Warehouse::orderBy('name')->get();
         return view('pages.salary.create', compact('employees', 'warehouses'));
     }

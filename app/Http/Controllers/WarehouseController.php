@@ -72,7 +72,15 @@ class WarehouseController extends Controller
     public function destroy(string $id)
     {
         $warehouse = Warehouse::findOrFail($id);
-        $warehouse->delete();
+        $delete = function () use ($warehouse) {
+            $warehouse->products()->detach(); // only zero stock rows are left here
+            $warehouse->delete();
+        };
+
+        if ($warehouse->isInUse() || ! $this->deleteUnlessInUse($delete)) {
+            return redirect()->back()->with('error', 'Gudang ' . $warehouse->name . ' tidak bisa dihapus karena masih dipakai data lain.');
+        }
+
         return redirect()->route('cabang.index')->with('success', 'Gudang ' . $warehouse->name . ' berhasil dihapus.');
     }
 }

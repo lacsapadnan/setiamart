@@ -800,6 +800,9 @@
                         });
                     }
                 },
+                error: function(xhr) {
+                    showAjaxError(xhr, 'Gagal membayar piutang. Muat ulang halaman dan periksa sisa piutang sebelum mencoba lagi.');
+                },
     });
 });
 

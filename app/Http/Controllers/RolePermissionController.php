@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 
@@ -36,6 +37,8 @@ class RolePermissionController extends Controller
      */
     public function store(Request $request)
     {
+        $this->validateName($request);
+
         // save role & permission
         $role = Role::create(['name' => $request->input('name')]);
         $permissions = $request->input('permissions', []);
@@ -70,6 +73,8 @@ class RolePermissionController extends Controller
     {
         $role = Role::findOrFail($id);
 
+        $this->validateName($request, $role->id);
+
         // Update the role name
         $role->name = $request->input('name');
         $role->save();
@@ -89,5 +94,15 @@ class RolePermissionController extends Controller
         $role = Role::findOrFail($id);
         $role->delete();
         return redirect()->route('role-permission.index')->with('success', 'Role berhasil dihapus');
+    }
+
+    private function validateName(Request $request, ?int $ignoreId = null): void
+    {
+        $request->validate([
+            'name' => ['required', 'string', 'max:255', Rule::unique('roles', 'name')->ignore($ignoreId)],
+        ], [
+            'name.required' => 'Nama role harus diisi',
+            'name.unique' => 'Nama role sudah ada',
+        ]);
     }
 }

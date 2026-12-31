@@ -340,8 +340,7 @@ class SellReturCartService
 
     public function destroyCart(int|string $id): void
     {
-        $returCart = SellReturCart::find($id);
-        $returCart->delete();
+        SellReturCart::find($id)?->delete(); // already gone (double click, old tab) is fine
     }
 
     /**

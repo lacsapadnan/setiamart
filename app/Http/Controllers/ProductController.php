@@ -251,9 +251,9 @@ class ProductController extends Controller
             ->with('success', 'Produk berhasil diimport');
     }
 
-    public function downloadTemplate()
+    public function download()
     {
-        $template = public_path('assets\template\template_import_produk.xlsx');
+        $template = public_path('assets/template/template_import_produk.xlsx');
 
         return response()->download($template);
     }

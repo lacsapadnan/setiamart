@@ -111,12 +111,12 @@ class UserController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, string $id)
+    public function update(UserUpdateRequest $request, string $id)
     {
-        $validated = $request->all();
+        $validated = $request->validated();
 
         $role = Role::where('id', $validated['role'])->first();
-        $user = User::where('id', $id)->first();
+        $user = User::findOrFail($id);
 
         $updateData = [
             'name' => $validated['name'] ?? $user->name,
@@ -147,16 +147,21 @@ class UserController extends Controller
         $user = User::where('id', $id)->first();
 
         if ($user) {
-            // Delete related cashflows
-            $user->cashflows()->delete();
-            $user->sellReturs()->delete();
+            $deleted = $this->deleteUnlessInUse(function () use ($user) {
+                // Delete related cashflows
+                $user->cashflows()->delete();
+                $user->sellReturs()->delete();
 
-            // Detach roles and permissions
-            $user->roles()->detach();
-            $user->permissions()->detach();
+                // Detach roles and permissions
+                $user->roles()->detach();
+                $user->permissions()->detach();
 
-            // Force delete the user (ignoring foreign key constraints)
-            $user->forceDelete();
+                $user->forceDelete();
+            });
+
+            if (! $deleted) {
+                return redirect()->back()->with('error', 'User tidak bisa dihapus karena masih dipakai data lain.');
+            }
 
             return redirect()->back()->with('success', 'User berhasil dihapus!');
         }

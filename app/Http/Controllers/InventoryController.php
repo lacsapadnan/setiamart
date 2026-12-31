@@ -38,7 +38,7 @@ class InventoryController extends Controller
                 });
             }
 
-            if ($userRoles[0] != 'master') {
+            if ($userRoles->first() != 'master') {
                 $query->where('warehouse_id', auth()->user()->warehouse_id);
             } elseif ($warehouseId) {
                 $query->where('warehouse_id', $warehouseId);
@@ -75,7 +75,7 @@ class InventoryController extends Controller
                 });
             }
 
-            if ($userRoles[0] != 'master') {
+            if ($userRoles->first() != 'master') {
                 $query->where('warehouse_id', auth()->user()->warehouse_id);
             } elseif ($warehouseId) {
                 $query->where('warehouse_id', $warehouseId);
