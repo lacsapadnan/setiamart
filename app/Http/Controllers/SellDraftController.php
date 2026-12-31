@@ -12,6 +12,7 @@ use App\Models\SellDetail;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\CashflowService;
+use App\Services\CostPriceService;
 use App\Services\SellCartService;
 use App\Support\QuantityInputNormalizer;
 use App\Support\SalePaymentMethodResolver;
@@ -25,7 +26,7 @@ class SellDraftController extends Controller
 {
     protected $cashflowService;
 
-    public function __construct(CashflowService $cashflowService, protected SellCartService $cartService)
+    public function __construct(CashflowService $cashflowService, protected SellCartService $cartService, protected CostPriceService $costPrices)
     {
         $this->cashflowService = $cashflowService;
     }
@@ -245,6 +246,8 @@ class SellDraftController extends Controller
             $sell->cashier_id = auth()->id();
             $sell->save();
 
+            $costs = $this->costPrices->forSale(Product::findMany($sellCart->pluck('product_id')), (bool) auth()->user()->warehouse?->isOutOfTown);
+
             foreach ($sellCart as $sc) {
                 SellDetail::create([
                     'sell_id' => $sell->id,
@@ -253,6 +256,7 @@ class SellDraftController extends Controller
                     'quantity' => $sc->quantity,
                     'price' => $sc->price,
                     'diskon' => $sc->diskon,
+                    'cost_price' => $costs[$sc->product_id],
                 ]);
 
                 $unit = Unit::find($sc->unit_id);

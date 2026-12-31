@@ -17,7 +17,8 @@ use InvalidArgumentException;
 class SellService
 {
     public function __construct(
-        protected CashflowService $cashflowService
+        protected CashflowService $cashflowService,
+        protected CostPriceService $costPrices
     ) {}
 
     /**
@@ -151,6 +152,7 @@ class SellService
                 $sellDetailsData = [];
                 $productReportsData = [];
                 $now = now();
+                $costs = $this->costPrices->forSale($sellCart->pluck('product'), (bool) auth()->user()->warehouse?->isOutOfTown);
 
                 foreach ($sellCart as $sc) {
                     // Prepare sell details data
@@ -161,6 +163,7 @@ class SellService
                         'quantity' => $sc->quantity,
                         'price' => $sc->price,
                         'diskon' => $sc->diskon,
+                        'cost_price' => $costs[$sc->product_id],
                         'created_at' => $now,
                         'updated_at' => $now,
                     ];
