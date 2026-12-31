@@ -13,18 +13,18 @@
 
             <div class="modal-body">
                 <div class="mb-3" >
-                    <label for="bayar" class="form-label">User Master</label>
+                    <label for="user_master" class="form-label">User Otorisasi</label>
                     <select class="form-select" id="user_master" name="user_master">
-                        <option value="">Pilih User Master</option>
-                        @foreach ($masters as $item)
+                        <option value="">Pilih User Otorisasi</option>
+                        @foreach ($authorizers as $item)
                             <option value="{{ $item->id }}">{{ $item->name }}</option>
                         @endforeach
                     </select>
                 </div>
                 <div class="mb-3" >
-                    <label for="bayar" class="form-label">User Master</label>
+                    <label for="masterUserPassword" class="form-label">Password</label>
                      <input type="password" class="form-control" id="masterUserPassword"
-                    placeholder="Masukan password user master">
+                    placeholder="Masukan password user otorisasi">
                 </div>
             </div>
 

@@ -509,7 +509,7 @@
             var totalPayment = cash + transfer;
 
             if (totalPayment < grandTotal) {
-                // Partial payment will result in piutang — always require master authorization
+                // Partial payment will result in piutang — always require authorization
                 $('#passwordModal').modal('show');
             } else {
                 document.getElementById('form2').submit();
@@ -537,7 +537,7 @@
                         document.getElementById('form2').submit();
                     } else {
                         // Password is incorrect, show an error message
-                        alert('Invalid Master User Password. Please try again.');
+                        alert('User atau password otorisasi salah. Silakan coba lagi.');
                     }
                 },
                 error: function(error) {

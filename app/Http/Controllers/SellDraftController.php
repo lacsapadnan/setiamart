@@ -95,11 +95,11 @@ class SellDraftController extends Controller
         foreach ($cart as $c) {
             $subtotal += $c->price * $c->quantity - $c->diskon;
         }
-        $masters = User::role('master')->get();
+        $authorizers = User::canAuthorizePiutang()->get();
 
         $draftLineItemsMissing = $cart->isEmpty() && (int) $sell->grand_total > 0;
 
-        return view('pages.sell.show-draft', compact('sell', 'inventories', 'products', 'cart', 'subtotal', 'customers', 'orderNumber', 'masters', 'draftLineItemsMissing'));
+        return view('pages.sell.show-draft', compact('sell', 'inventories', 'products', 'cart', 'subtotal', 'customers', 'orderNumber', 'authorizers', 'draftLineItemsMissing'));
     }
 
     /**
@@ -158,7 +158,7 @@ class SellDraftController extends Controller
             $authorizedAt = session('piutang_authorization');
             if (! $authorizedAt || now()->timestamp - $authorizedAt > 300) {
                 return redirect()->back()->withInput()
-                    ->withErrors('Transaksi piutang memerlukan otorisasi password user master.');
+                    ->withErrors('Transaksi piutang memerlukan otorisasi password user yang berwenang.');
             }
             session()->forget(['piutang_authorization', 'piutang_authorized_by']);
         }

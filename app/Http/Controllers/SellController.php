@@ -43,11 +43,11 @@ class SellController extends Controller
      */
     public function index()
     {
-        $masters = User::role('master')->get();
+        $authorizers = User::canAuthorizePiutang()->get();
         $warehouses = Warehouse::all();
         $users = User::all();
 
-        return view('pages.sell.index', compact('masters', 'warehouses', 'users'));
+        return view('pages.sell.index', compact('authorizers', 'warehouses', 'users'));
     }
 
     public function data(Request $request)
@@ -91,9 +91,9 @@ class SellController extends Controller
         foreach ($cart as $c) {
             $subtotal += ($c->price * $c->quantity) - $c->diskon;
         }
-        $masters = User::role('master')->get();
+        $authorizers = User::canAuthorizePiutang()->get();
 
-        return view('pages.sell.create', compact('inventories', 'products', 'cart', 'subtotal', 'customers', 'orderNumber', 'masters'));
+        return view('pages.sell.create', compact('inventories', 'products', 'cart', 'subtotal', 'customers', 'orderNumber', 'authorizers'));
     }
 
     /**
@@ -225,7 +225,7 @@ class SellController extends Controller
             ], 429);
         }
 
-        $user = User::role('master')
+        $user = User::canAuthorizePiutang()
             ->where('id', $request->user_id)
             ->first();
 
